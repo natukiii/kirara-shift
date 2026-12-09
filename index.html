@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>シフト管理</title>
+<meta name="theme-color" content="#00a86b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="シフト管理">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<script src="config.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;800&family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 店長の手元に置く実務ツール。きびきび、迷わない
+   IDEA: 薬箱のラベルのように区切られた勤務表。週は帯、人は色札
+   PICTURE: 一週間のシフト表そのもの。開いた瞬間に今週が見える
+   COLOUR and TYPE: 白地・エメラルド・淡ピンク・黒。Schibsted Grotesk（数字）＋Zen Kaku Gothic New
+   LAYOUT: 上にタブ、その下に作業面。スマホは1列 */
+:root{color-scheme:light dark;--bg:#fff;--ink:#0b0b0b;--sub:#555;--em:#00a86b;--emd:#007a4e;--pk:#ffd6e0;--line:#e3e3e3;--card:#f7f7f5;--inb:#bbb;--c0:#e9e9e9;--chi:#007a4e}
+@media (prefers-color-scheme:dark){:root{--bg:#04140d;--ink:#eaf5ef;--sub:#9fb8aa;--emd:#3fd69a;--pk:#4a2430;--line:#1d3a2d;--card:#0a2219;--inb:#2c5442;--c0:#1d3a2d;--chi:#0f7a52}}
+*{box-sizing:border-box;min-width:0}
+input,select,textarea,button{-webkit-appearance:none;appearance:none}input[type=checkbox]{-webkit-appearance:auto;appearance:auto}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.7 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+.n{font-family:"Schibsted Grotesk","Zen Kaku Gothic New",sans-serif;font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:52px;border-radius:12px;border:2px solid var(--ink);background:transparent;padding:0 20px;font-weight:700;font-size:17px;cursor:pointer}
+button.pri{background:var(--em);border-color:var(--em);color:#fff}button.ghost{border-color:var(--line)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--em);outline-offset:2px}
+input,select,textarea{font-size:18px;min-height:52px;border:2px solid var(--inb);border-radius:10px;background:var(--bg);padding:8px 10px;width:100%}
+label{display:block;font-size:16px;color:var(--ink);font-weight:700;margin-bottom:4px}
+.hint{font-size:16px;background:var(--card);border-left:6px solid var(--em);border-radius:10px;padding:10px 14px;margin:0 0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--em);color:#fff;padding:calc(14px + env(safe-area-inset-top)) max(4vw,16px) 0}
+.top{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(22px,4vw,32px);line-height:1.1;font-weight:900}
+#st{font-size:16px;font-weight:700;background:#fff;color:#0b0b0b;border-radius:999px;padding:4px 14px}#st:empty{display:none}
+#saveNow{min-height:44px;background:#fff;color:#0b0b0b;border-color:#fff}
+nav{display:flex;gap:4px;margin-top:12px;overflow-x:auto}
+nav a{flex:1 0 auto;text-align:center;color:#fff;text-decoration:none;font-weight:700;font-size:16px;padding:12px 10px;border-radius:10px 10px 0 0}
+nav a.on{background:var(--bg);color:var(--ink)}
+main{max-width:1100px;margin:0 auto;padding:20px max(4vw,16px) 60px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.bar h2{margin:0 auto 0 0;font-size:22px}
+.note{background:var(--pk);border-radius:12px;padding:12px 16px;font-size:16px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.note button{min-height:44px}
+</style>
+<header>
+  <div class="top"><h1 id="sname">シフト・給与管理</h1><span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span id="st"></span><button id="saveNow" hidden>今すぐ保存</button></span></div>
+  <nav id="nav"><a href="#shift">シフト</a><a href="#line">LINE入力</a><a href="#pay">給料</a><a href="#staff">スタッフ</a><a href="#config">設定</a></nav>
+</header>
+<main>
+<div id="samp" class="note" hidden>今はお試し用のサンプルが入っています。使い方は「設定」にあります。<button id="clrS" class="ghost">サンプルを消して始める</button></div>
+
+<style>
+.wk{margin-top:8px}
+.mnav{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;align-items:center;gap:8px;margin-bottom:6px}
+.mnav h2{margin:0;text-align:center;font-size:24px}.mnav button{padding:0;font-size:26px;border-color:var(--line)}
+.back[hidden]{display:none}.back{display:block;margin:0 auto 12px;min-height:40px;font-size:15px;border-color:var(--line)}
+.day{border:1.5px solid var(--line);border-radius:14px;margin-bottom:14px;overflow:hidden}
+.dh{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;background:var(--card)}
+.today .dh{background:var(--pk)}
+.dh b{font-size:22px}.dh .cnt{margin:0 auto 0 0}
+.sat .dh b{color:#2b6fd6}.sun .dh b{color:#d63b5a}
+.row{display:flex;align-items:center;gap:12px;width:100%;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;min-height:56px;padding:0 16px;font-size:18px;text-align:left}
+.row i{width:6px;align-self:stretch;margin:10px 0;border-radius:3px;flex:none}
+.row span{margin-left:auto;font-weight:500;white-space:nowrap}
+.add{min-height:44px;width:48px;padding:0;font-size:24px;border-color:var(--line);background:var(--bg)}
+.empty{color:var(--sub);font-size:16px;padding:12px 16px}
+.tl{padding:10px 16px 8px;border-top:1px solid var(--line)}
+.tlb{display:flex;height:34px;border-radius:8px;overflow:hidden;gap:2px}
+.tlb div{display:grid;place-items:center;font-weight:800;font-size:15px;color:#fff;min-width:0;overflow:hidden;white-space:nowrap}
+.c0{background:var(--c0);color:var(--sub)!important}.cLow{background:#d63b5a}.cOk{background:var(--em)}.cHi{background:var(--chi)}
+.tlt{display:flex;justify-content:space-between;font-size:13px;color:var(--sub);margin-top:3px}
+.tlw{font-size:14px;color:#d63b5a;font-weight:700;margin-top:4px}
+.copyPrev{margin:0 16px 14px;min-height:48px;width:calc(100% - 32px);border-style:dashed;border-color:var(--em);color:var(--emd)}
+.pcb{display:flex;gap:8px;padding:0 16px 14px;flex-wrap:wrap}.pcb button{min-height:44px;font-size:15px;flex:1 1 140px;border-color:var(--line)}
+.pcb span{flex-basis:100%;font-size:14px;color:var(--emd)}
+
+</style>
+<section id="v-shift" hidden>
+  <div class="mnav"><button id="prev" aria-label="前の月">‹</button><h2 id="wkT" class="n"></h2><button id="next" aria-label="次の月">›</button></div>
+  <button id="thisW" class="back" hidden>今月に戻る</button>
+  <div class="wk" id="wk"></div>
+  <div class="bar" style="margin-top:16px"><button id="cpW" class="pri">この月のシフトをLINE用にコピー</button><span id="cpMsg" class="cnt"></span></div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+textarea{min-height:220px;resize:vertical}
+.prow{display:grid;grid-template-columns:32px minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);grid-template-areas:'c e d s n' '. x x x x';gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.prow>[data-k=on]{grid-area:c}.prow>[data-k=emp]{grid-area:e}.prow>[data-k=date]{grid-area:d}.prow>[data-k=start]{grid-area:s}.prow>[data-k=end]{grid-area:n}.prow>.src{grid-area:x}
+.prow input[type=time],.prow input[type=date]{-webkit-appearance:none;appearance:none;width:100%;min-width:0;display:block}
+.prow input,.prow select{min-height:48px;padding:4px 6px}
+.prow input[type=checkbox]{width:22px;min-height:22px}
+.prow .src{font-size:14px;color:var(--sub);overflow-wrap:anywhere}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}.prow{grid-template-columns:32px minmax(0,1fr) minmax(0,1fr);grid-template-areas:'c e e' '. d d' '. s n' '. x x'}}
+</style>
+<section id="v-line" hidden>
+  
+  <div class="two">
+    <div>
+      <label for="lt">LINEの文章を貼り付け</label>
+      <textarea id="lt" placeholder="12/7(月)
+10:30-15:30 秋山、りお
+15:30-20:30 秋山、ももか"></textarea>
+      <div class="bar" style="margin-top:10px"><button id="parse" class="pri">読み取る</button><button id="parseAI" class="ghost" hidden>うまく読めないとき（AI）</button><span id="pMsg" class="cnt"></span></div>
+      
+    </div>
+    <div>
+      <label>読み取り結果</label>
+      <div id="prev2"><p class="empty">まだありません</p></div>
+      <div class="bar" style="margin-top:10px"><button id="imp" class="pri" hidden>チェックしたシフトを追加</button></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.big{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0 18px}
+.big div{background:var(--card);border-radius:14px;padding:12px 16px}.big .tot{grid-column:1/-1;background:var(--em);color:#fff}.big .tot span{color:#fff}
+.big b{display:block;font-size:26px;line-height:1.2}.big .tot b{font-size:clamp(34px,9vw,48px)}
+.big span{font-size:15px;color:var(--sub);font-weight:700}
+.pc{border:1.5px solid var(--line);border-radius:14px;margin-bottom:12px;overflow:hidden}
+.ph{display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--card);font-size:19px}.ph i{width:6px;height:24px;border-radius:3px}.ph b:last-child{margin-left:auto}
+.pc dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:0;padding:6px 16px 10px;column-gap:24px}
+.pc dl div{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+.pc dt{color:var(--sub);white-space:nowrap}.pc dd{margin:0;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:17px}
+th{text-align:left;font-size:14px;color:var(--sub);border-bottom:2px solid var(--ink);padding:6px 8px;white-space:nowrap}
+td{padding:10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.r,th.r{text-align:right}tfoot td{font-weight:800;border-top:2px solid var(--ink)}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:16px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--sub)}.stack td:empty{display:none}}
+</style>
+<section id="v-pay" hidden>
+  <div class="mnav"><button id="mPrev" aria-label="前の月">‹</button><h2 id="mT" class="n"></h2><button id="mNext" aria-label="次の月">›</button></div>
+  <div class="big" id="big"></div>
+  <div id="payT"></div>
+  <div class="bar" style="margin-top:16px"><button id="cpP" class="ghost">給与明細をLINE用にコピー</button><button id="cpCsv" class="ghost">CSVでコピー</button><span id="pcMsg" class="cnt"></span></div>
+  <p class="cnt" id="payNote"></p>
+</section>
+
+<style>
+.staff{display:grid;gap:8px}
+.staff{gap:0;border:1.5px solid var(--line);border-radius:14px;overflow:hidden}
+.srow{display:flex;gap:12px;align-items:center;width:100%;min-height:60px;border:0;border-radius:0;border-top:1px solid var(--line);background:transparent;padding:0 16px;text-align:left;font-size:18px}.srow:first-child{border-top:0}
+.srow span:last-child{margin-left:auto;font-weight:500;color:var(--sub);white-space:nowrap}
+#sfT{margin:24px 0 0;font-size:20px}
+.dot{width:14px;height:14px;border-radius:50%}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end;background:var(--card);padding:14px;border-radius:12px;margin-top:16px}
+</style>
+<section id="v-staff" hidden>
+  
+  <div class="staff" id="sl"></div>
+  <h3 id="sfT">スタッフを追加</h3>
+  <form class="form" id="sf" style="margin-top:10px">
+    <div><label for="fN">名前</label><input id="fN" required></div>
+    <div><label for="fK">ふりがな</label><input id="fK" placeholder="例：あきやま かなえ"></div>
+    <div><label for="fW">時給（円）</label><input id="fW" type="number" inputmode="numeric" min="0" required></div>
+    <div><label for="fT">交通費（1日・円）</label><input id="fT" type="number" inputmode="numeric" min="0" value="0"></div>
+    <div><label for="fA">LINEでの呼び名</label><input id="fA" placeholder="例：しょう"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;grid-column:1/-1"><button class="pri" id="fB">追加</button><button type="button" class="ghost" id="fX" hidden>やめる</button><button type="button" class="ghost" id="fD" hidden style="margin-left:auto">このスタッフを削除</button></div>
+  </form>
+</section>
+
+<section id="v-config" hidden>
+  
+  <details style="margin-bottom:20px;background:var(--card);border-radius:12px;padding:12px 16px"><summary style="font-weight:700;cursor:pointer;min-height:32px">使い方</summary>
+  <ol style="margin:8px 0 0;padding-left:1.4em">
+   <li>「従業員」で名前・時給・交通費を登録します。名前はLINEの表示名に近い形（名字だけでも可）にすると取込が楽です。</li>
+   <li>LINEでシフト報告が届いたら、トークを長押し→コピーして「LINE取込」に貼り付け、「読み取る」を押します。内容を確認して「追加」。</li>
+   <li>「シフト」で月ごとの営業日に誰が入っているかを確認・修正できます。「＋」で手入力も可能です。</li>
+   <li>確定したら「この月のシフトをLINE用にコピー」でグループLINEに貼り付けます。</li>
+   <li>月末に「給与」で一人ずつの支給額（目安）を確認し、明細をLINE用にコピーできます。</li>
+  </ol></details>
+  <h3 style="margin:0 0 8px">設定</h3>
+  <form class="form" id="cf" style="margin-top:0">
+    <div><label for="cN">店舗名</label><input id="cN"></div>
+    <div><label for="cNr">深夜割増（22〜5時）%</label><input id="cNr" type="number" min="0"></div>
+    <div><label for="cOr">残業割増（1日8時間超）%</label><input id="cOr" type="number" min="0"></div>
+    <fieldset style="border:0;padding:0;margin:0;grid-column:1/-1"><legend style="font-size:13px;color:var(--sub);font-weight:700">営業日</legend><div id="cD" style="display:flex;gap:6px;flex-wrap:wrap"></div></fieldset>
+    <div><label for="cMs">最低人数（これより少ないと赤）</label><input id="cMs" type="number" inputmode="numeric" min="1"></div>
+    <div><label for="cOp">開店時間（「終日」の始まり）</label><input id="cOp" type="time"></div>
+    <div><label for="cCl">閉店時間（「終日」「以降」の終わり）</label><input id="cCl" type="time"></div>
+    <div><label for="cR">円未満の端数</label><select id="cR"><option value="floor">切り捨て</option><option value="round">四捨五入</option><option value="ceil">切り上げ</option></select></div>
+    <div><button class="pri" style="width:100%">保存</button></div>
+  </form>
+  <p class="cnt">給与は「時給×労働時間＋深夜・残業の割増＋交通費」で出した目安です。社会保険や所得税の控除は含みません。</p>
+</section>
+</main>
+
+<style>
+dialog{border:0;border-radius:16px;padding:20px;width:min(440px,92vw);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#0008}
+dialog h3{margin:0 0 12px}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px}
+.g2 input{-webkit-appearance:none;appearance:none;width:100%;min-width:0;display:block}
+</style>
+<dialog id="pinDlg"><form id="pinF"><h3>暗証番号</h3><input id="pinIn" type="password" inputmode="numeric" autocomplete="off" style="font-size:28px;letter-spacing:.3em;text-align:center"><p id="pinErr" hidden style="color:#d63b5a;font-weight:700;margin:8px 0 0">番号がちがいます</p><div class="bar" style="margin:14px 0 0"><button class="pri" style="width:100%">開く</button></div></form></dialog>
+<dialog id="cpDlg"><h3>この文章をコピーしてください</h3><textarea id="cpBox" readonly style="min-height:260px"></textarea><div class="bar" style="margin:12px 0 0"><button class="pri" onclick="this.closest('dialog').close()">閉じる</button></div></dialog>
+<dialog id="dlg"><form id="df" method="dialog">
+  <h3 id="dT">シフト</h3>
+  <div style="margin-bottom:10px"><label for="dE">スタッフ</label><select id="dE"></select></div>
+  <div class="g2"><div><label for="dD">日付</label><input id="dD" type="date" required></div><div><label for="dB">休憩（何分）</label><input id="dB" type="number" min="0" value="0"></div></div>
+  <div class="g2"><div><label for="dS">始まり</label><input id="dS" type="time" required></div><div><label for="dEn">終わり</label><input id="dEn" type="time" required></div></div>
+  <div class="bar" style="margin:14px 0 0"><button type="button" id="dDel" class="ghost" style="margin-right:auto">削除</button><button type="button" id="dX" class="ghost">閉じる</button><button id="dOk" class="pri">保存</button></div>
+</form></dialog>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const WD='日月火水木金土';
+const COL=['#00a86b','#e0457b','#2b6fd6','#f0a020','#8a4fd8','#11a3b5','#d65a2b','#5b8c2a'];
+const yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP');
+const hm=m=>Math.floor(m/60)+':'+pad(Math.round(m%60));
+const uid=()=>Math.random().toString(36).slice(2,9);
+
+/* ---- データ（Googleスプレッドシートに保存） ---- */
+let S=null,ver='',ai=null,saving=false,again=false;
+try{const c=JSON.parse(localStorage.getItem('shiftapp_gs')||'null');if(c&&c.S){S=c.S;ver=c.ver||''}}catch(e){}
+if(!S)S={store:'',emps:[],shifts:[]};
+function norm(){if(!Array.isArray(S.days))S.days=[1,2];if(!S.open)S.open='10:30';if(!S.close)S.close='20:30';if(!S.emps)S.emps=[];if(!S.shifts)S.shifts=[];if(S.nightRate==null)S.nightRate=25;if(S.otRate==null)S.otRate=25}
+norm();
+const cache=()=>{try{localStorage.setItem('shiftapp_gs',JSON.stringify({S,ver}))}catch(e){}};
+/* Apps ScriptのAPI（config.jsのAPI_URL）を google.script.run と同じ形で呼ぶ */
+if(window.API_URL&&!(window.google&&google.script)){
+  const call=(ok,ng,fn,args)=>fetch(window.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args})})
+    .then(r=>r.json()).then(r=>{if(r&&r.error)throw new Error(r.error);ok&&ok(r)}).catch(e=>ng&&ng(e));
+  const runner=()=>{let ok,ng;const o={withSuccessHandler(f){ok=f;return o},withFailureHandler(f){ng=f;return o},
+    getData(...a){call(ok,ng,'getData',a)},saveData(...a){call(ok,ng,'saveData',a)}};return o};
+  window.google={script:{get run(){return runner()}}};
+}
+const gs=()=>window.google&&google.script&&google.script.run;
+let timer=null;
+function save(){cache();render();st('未保存');clearTimeout(timer);timer=setTimeout(pub,1200)}
+function saveDraft(){try{sessionStorage.setItem('draft',JSON.stringify({lt:$('#lt').value,fN:$('#fN').value,fW:$('#fW').value,fT:$('#fT').value,sm,ym,view}))}catch(e){}}
+document.addEventListener('input',saveDraft);
+$('#saveNow').onclick=()=>{clearTimeout(timer);pub()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){saveDraft();if(timer){clearTimeout(timer);pub()}}else if(!timer&&!saving)load()});
+function pub(){
+  timer=null;if(!gs()){st('この端末に保存しました');return}
+  if(saving){again=true;return}
+  saving=true;st('保存中…');
+  google.script.run.withSuccessHandler(r=>{
+    saving=false;
+    if(r&&r.needPin){askPin();return}
+    if(r&&r.conflict){S=r.data;ver=r.ver;norm();cache();render();st('ほかの端末の変更を読み込みました。もう一度入力してください');return}
+    ver=r.ver;cache();st(again?'未保存':'保存しました');if(again){again=false;pub()}
+  }).withFailureHandler(e=>{saving=false;st('保存できませんでした（電波を確認して「今すぐ保存」）');$('#saveNow').hidden=false}).saveData(JSON.stringify(S),ver,pin);
+}
+function load(){
+  if(!gs())return;
+  google.script.run.withSuccessHandler(r=>{
+    if(r&&r.needPin){askPin();return}
+    $('#pinDlg').open&&$('#pinDlg').close();
+    if(r&&r.data&&r.ver){S=r.data;ver=r.ver;norm();cache();render();st('保存しました')}
+    else if(r&&r.data){ver='';S=r.data;norm();save()}   /* 初回：最初のデータをシートに書き込む */
+  }).withFailureHandler(e=>st('読み込めませんでした（電波を確認してください）')).getData(pin);
+}
+let pin='';try{pin=localStorage.getItem('shiftpin')||''}catch(e){}
+function askPin(){st('暗証番号を入れてください');$('#pinErr').hidden=!pin;$('#pinIn').value='';if(!$('#pinDlg').open)$('#pinDlg').showModal();$('#pinIn').focus()}
+$('#pinF').addEventListener('submit',ev=>{ev.preventDefault();pin=$('#pinIn').value.trim();try{localStorage.setItem('shiftpin',pin)}catch(e){}st('読み込み中…');load()});
+{
+}
+function st(t){$('#st').textContent=t==='保存しました'?'✓ 保存済み':t;$('#saveNow').hidden=!/未保存/.test(t)}
+
+/* ---- 計算 ---- */
+const toM=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
+function calc(sh){
+  const s=toM(sh.start);let e=toM(sh.end);if(e<=s)e+=1440;
+  const tot=e-s,brk=Math.min(sh.brk||0,tot),work=tot-brk;
+  let night=0;for(const[a,b]of[[0,300],[1320,1740],[2760,3180]])night+=Math.max(0,Math.min(e,b)-Math.max(s,a));
+  const day=tot-night;night=Math.max(0,night-Math.max(0,brk-day));
+  return{work,night:Math.min(night,work)};
+}
+const R=n=>Math[S.round||'floor'](n);
+function payroll(y,m){
+  const pre=y+'-'+pad(m)+'-';
+  return SE().map(E=>{
+    const list=S.shifts.filter(x=>x.emp===E.id&&x.date.startsWith(pre));
+    const byDay={};let work=0,night=0;
+    for(const x of list){const c=calc(x);work+=c.work;night+=c.night;byDay[x.date]=(byDay[x.date]||0)+c.work}
+    const days=Object.keys(byDay).length;const ot=Object.values(byDay).reduce((a,w)=>a+Math.max(0,w-480),0);
+    const base=R(E.wage*work/60),nAdd=R(E.wage*S.nightRate/100*night/60),oAdd=R(E.wage*S.otRate/100*ot/60),tr=(E.trans||0)*days;
+    return{E,days,work,night,ot,base,nAdd,oAdd,tr,total:base+nAdd+oAdd+tr};
+  }).filter(r=>r.days>0);
+}
+
+/* ---- 表示 ---- */
+let ym,sm;
+{const t=new Date();ym=[t.getFullYear(),t.getMonth()+1];sm=[...ym]}
+const bizDays=([y,m])=>{const a=[];for(let d=new Date(y,m-1,1);d.getMonth()==m-1;d.setDate(d.getDate()+1))if(S.days.includes(d.getDay()))a.push(new Date(d));return a};
+const empOf=id=>S.emps.find(e=>e.id===id);
+/* あいうえお順（ふりがながあればそれで並べる） */
+const kanaOf=e=>(e&&(e.kana||e.name)||'').replace(/\s/g,'');
+const SE=()=>S.emps.slice().sort((a,b)=>kanaOf(a).localeCompare(kanaOf(b),'ja'));
+const byName=(a,b)=>kanaOf(empOf(a.emp)).localeCompare(kanaOf(empOf(b.emp)),'ja')||a.start.localeCompare(b.start);
+const colOf=id=>COL[Math.max(0,S.emps.findIndex(e=>e.id===id))%COL.length];
+
+const tShort=t=>t.replace(/^0/,'');
+/* 時間帯ごとの人数（30分きざみ） */
+function timeline(list){
+  if(!list.length)return'';
+  const mm=t=>{const[a,b]=t.split(':').map(Number);return a*60+b},iv=list.map(x=>{const s=mm(x.start);let e=mm(x.end);if(e<=s)e+=1440;return[s,e]});
+  const from=Math.min(mm(S.open),...iv.map(v=>v[0])),to=Math.max(mm(S.close),...iv.map(v=>v[1]));
+  const runs=[];for(let t=from;t<to;t+=30){const c=iv.filter(v=>v[0]<=t&&t<v[1]).length;const r=runs[runs.length-1];if(r&&r.c===c)r.e=t+30;else runs.push({s:t,e:t+30,c})}
+  const need=S.minStaff||2,fmt=m=>Math.floor(m/60)%24+':'+pad(m%60);
+  const low=runs.filter(r=>r.c<need);
+  return`<div class="tl"><div class="tlb">${runs.map(r=>`<div class="${r.c===0?'c0':r.c<need?'cLow':r.c>need?'cHi':'cOk'}" style="flex:${r.e-r.s}" title="${fmt(r.s)}〜${fmt(r.e)} ${r.c}人">${r.e-r.s>=60?r.c+'人':r.c}</div>`).join('')}</div>
+    <div class="tlt n"><span>${fmt(from)}</span><span>${fmt(to)}</span></div>
+    ${low.length?`<div class="tlw">人が少ない：${low.map(r=>`${fmt(r.s)}〜${fmt(r.e)}（${r.c}人）`).join('、')}</div>`:''}</div>`;
+}
+function renderWeek(){
+  const days=bizDays(sm),now=new Date();
+  $('#wkT').textContent=sm[0]+'年'+sm[1]+'月';
+  $('#thisW').hidden=sm[0]===now.getFullYear()&&sm[1]===now.getMonth()+1;
+  if(!days.length){$('#wk').innerHTML='<p class="empty">営業日が設定されていません（設定 → 営業日）</p>';return}
+  const today=ds(now);
+  $('#wk').innerHTML=days.map(d=>{
+    const k=ds(d),list=S.shifts.filter(x=>x.date===k).sort(byName);
+    const pv=new Date(d);pv.setDate(pv.getDate()-7);const pk=ds(pv),pn=S.shifts.filter(x=>x.date===pk).length;
+    return`<div class="day ${k===today?'today':''} ${d.getDay()==6?'sat':d.getDay()==0?'sun':''}">
+      <div class="dh"><b class="n">${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）</b><span class="cnt">${list.length?list.length+'人':''}</span><button class="add" data-add="${k}" aria-label="追加">＋</button></div>
+      ${list.length?list.map(x=>{const e=empOf(x.emp);return`<button class="row" data-id="${esc(x.id)}"><i style="background:${colOf(x.emp)}"></i><b>${esc(e?e.name:'（削除済み）')}</b><span class="n">${esc(tShort(x.start))}〜${esc(tShort(x.end))}</span></button>`}).join(''):'<p class="empty">シフトなし</p>'}
+      ${timeline(list)}${!list.length&&pn?`<button class="ghost copyPrev" data-copy="${k}" data-from="${pk}">前の週（${pv.getMonth()+1}/${pv.getDate()}）と同じにする</button>`:''}
+    </div>`}).join('');
+}
+function renderPay(){
+  const[y,m]=ym;$('#mT').textContent=y+'年'+m+'月';
+  const rows=payroll(y,m),sum=k=>rows.reduce((a,r)=>a+r[k],0);
+  $('#big').innerHTML=`<div class="tot"><span>給料の合計（${m}月）</span><b class="n">${yen(sum('total'))}</b></div><div><span>働いた時間</span><b class="n">${hm(sum('work'))}</b></div><div><span>出勤のべ日数</span><b class="n">${sum('days')}日</b></div>`;
+  if(!rows.length){$('#payT').innerHTML='<p class="empty">この月のシフトはまだありません</p>';return}
+  const kv=(k,v)=>`<div><dt>${k}</dt><dd class="n">${v}</dd></div>`;
+  $('#payT').innerHTML=rows.map(r=>`<div class="pc"><div class="ph"><i style="background:${colOf(r.E.id)}"></i><b>${esc(r.E.name)}</b><b class="n">${yen(r.total)}</b></div>
+    <dl>${kv('出勤',r.days+'日')}${kv('働いた時間',hm(r.work))}${kv('時給',yen(r.E.wage))}${kv('基本給',yen(r.base))}${r.night?kv('深夜 '+hm(r.night),yen(r.nAdd)):''}${r.ot?kv('残業 '+hm(r.ot),yen(r.oAdd)):''}${r.tr?kv('交通費',yen(r.tr)):''}</dl><div class="pcb"><button data-ps="${esc(r.E.id)}">シフトをコピー</button><button data-pm="${esc(r.E.id)}">明細をコピー</button><span></span></div></div>`).join('');
+  $('#payNote').textContent=`深夜割増${S.nightRate}%・残業割増${S.otRate}%（1日8時間超）で計算。控除前の目安です。`;
+}
+function renderStaff(){
+  $('#sl').innerHTML=S.emps.length?SE().map(e=>`<button class="srow" data-ed="${esc(e.id)}"><span class="dot" style="background:${colOf(e.id)}"></span><b>${esc(e.name)}</b><span class="n">${yen(e.wage)}</span></button>`).join(''):'<p class="empty">スタッフがいません</p>';
+}
+function render(){
+  $('#sname').textContent=S.store||'シフト・給与管理';document.title=S.store?S.store+' シフト':'シフト・給与管理';
+  $('#samp').hidden=!S.sample;
+  renderWeek();renderPay();renderStaff();
+  $('#cD').innerHTML=[1,2,3,4,5,6,0].map(i=>`<label style="display:flex;gap:6px;align-items:center;min-height:44px;padding:0 12px;border:1.5px solid var(--line);border-radius:10px;color:var(--ink);font-size:16px"><input type="checkbox" value="${i}" ${S.days.includes(i)?'checked':''} style="width:20px;min-height:20px">${WD[i]}</label>`).join('');$('#cOp').value=S.open;$('#cMs').value=S.minStaff||2;$('#cCl').value=S.close;$('#cN').value=S.store||'';$('#cNr').value=S.nightRate;$('#cOr').value=S.otRate;$('#cR').value=S.round||'floor';
+}
+let view='shift';
+function go(v){view=v;route();saveDraft();scrollTo(0,0)}
+$('#nav').addEventListener('click',ev=>{const a=ev.target.closest('a');if(!a)return;ev.preventDefault();go(a.getAttribute('href').slice(1))});
+function route(){
+  const ok=['shift','line','pay','staff','config'].includes(view)?view:'shift';
+  for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!=='v-'+ok;
+  for(const a of document.querySelectorAll('nav a'))a.classList.toggle('on',a.getAttribute('href')==='#'+ok);
+}
+
+/* ---- シフト編集 ---- */
+let editing=null;
+function openDlg(sh,date){
+  if(!S.emps.length){go('staff');return}
+  editing=sh||null;
+  $('#dE').innerHTML=SE().map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('');
+  $('#dT').textContent=sh?'シフトを直す':'シフトを追加';$('#dDel').textContent='このシフトを消す';delete $('#dDel').dataset.sure;$('#dDel').hidden=!sh;
+  $('#dE').value=sh?sh.emp:S.emps[0].id;$('#dD').value=sh?sh.date:date;$('#dS').value=sh?sh.start:'10:00';$('#dEn').value=sh?sh.end:'17:00';$('#dB').value=sh?sh.brk:0;
+  $('#dlg').showModal();
+}
+function personShift(id){const[y,m]=ym,pre=y+'-'+pad(m)+'-',e=empOf(id);
+  const l=S.shifts.filter(x=>x.emp===id&&x.date.startsWith(pre)).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
+  return`【${e.name}さん ${m}月のシフト】\n`+(l.length?l.map(x=>{const d=pd(x.date);return`${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]}) ${tShort(x.start)}〜${tShort(x.end)}`}).join('\n'):'なし')}
+function personPay(id){const[y,m]=ym,r=payroll(y,m).find(r=>r.E.id===id);if(!r)return'';
+  return`【${y}年${m}月 給料（目安）】\n${r.E.name}さん\n出勤 ${r.days}日／${hm(r.work)}\n基本給 ${yen(r.base)}`+(r.nAdd?`\n深夜手当 ${yen(r.nAdd)}`:'')+(r.oAdd?`\n残業手当 ${yen(r.oAdd)}`:'')+(r.tr?`\n交通費 ${yen(r.tr)}`:'')+`\n支給額 ${yen(r.total)}`}
+$('#payT').addEventListener('click',ev=>{const b=ev.target.closest('[data-ps],[data-pm]');if(!b)return;const msg=b.parentElement.querySelector('span');
+  copy(b.dataset.ps?personShift(b.dataset.ps):personPay(b.dataset.pm),msg)});
+$('#wk').addEventListener('click',ev=>{
+  const c=ev.target.closest('[data-copy]');
+  if(c){const from=c.dataset.from,to=c.dataset.copy;for(const x of S.shifts.filter(x=>x.date===from))S.shifts.push({...x,id:uid(),date:to});save();return}
+  const p=ev.target.closest('[data-id]'),a=ev.target.closest('[data-add]');
+  if(p)openDlg(S.shifts.find(x=>x.id===p.dataset.id));else if(a)openDlg(null,a.dataset.add);
+});
+$('#df').addEventListener('submit',ev=>{
+  ev.preventDefault();
+  const v={emp:$('#dE').value,date:$('#dD').value,start:$('#dS').value,end:$('#dEn').value,brk:Math.max(0,+$('#dB').value||0)};
+  if(!v.date||!v.start||!v.end)return;
+  if(editing)Object.assign(editing,v);else S.shifts.push({id:uid(),...v});
+  $('#dlg').close();save();
+});
+$('#dX').onclick=()=>$('#dlg').close();
+$('#dDel').onclick=()=>{const b=$('#dDel');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='本当に消す（もう一度押す）';return}S.shifts=S.shifts.filter(x=>x!==editing);$('#dlg').close();save()};
+const shiftM=n=>{let[y,m]=sm;m+=n;if(m<1){m=12;y--}if(m>12){m=1;y++}sm=[y,m];renderWeek()};
+$('#prev').onclick=()=>shiftM(-1);$('#next').onclick=()=>shiftM(1);
+$('#thisW').onclick=()=>{const t=new Date();sm=[t.getFullYear(),t.getMonth()+1];renderWeek()};
+$('#clrS').onclick=()=>{S.emps=[];S.shifts=[];delete S.sample;save();go('staff')};
+
+async function copy(t,el){
+  try{await navigator.clipboard.writeText(t);el.textContent='コピーしました';return}catch(e){}
+  const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,t.length);
+  let ok=false;try{ok=document.execCommand('copy')}catch(e){}ta.remove();
+  if(ok){el.textContent='コピーしました';return}
+  $('#cpBox').value=t;$('#cpDlg').showModal();$('#cpBox').select();
+}
+$('#cpW').onclick=()=>{
+  const today=ds(new Date());let out=`【${S.store?S.store+' ':''}${sm[1]}月のシフト】\n`;
+  for(const d of bizDays(sm)){const k=ds(d);if(k<today&&sm[0]*12+sm[1]===new Date().getFullYear()*12+new Date().getMonth()+1)continue;
+    const l=S.shifts.filter(x=>x.date===k).sort(byName);
+    out+=`\n■${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})\n`+(l.length?l.map(x=>`${(empOf(x.emp)||{name:'?'}).name} ${x.start}-${x.end}`).join('\n'):'なし')+'\n'}
+  copy(out.trim(),$('#cpMsg'));
+};
+$('#cpP').onclick=()=>{const[y,m]=ym;copy(payroll(y,m).map(r=>`【${y}年${m}月 給与（目安）】\n${r.E.name}さん\n出勤 ${r.days}日／${hm(r.work)}\n基本給 ${yen(r.base)}\n割増 ${yen(r.nAdd+r.oAdd)}\n交通費 ${yen(r.tr)}\n支給額 ${yen(r.total)}`).join('\n\n'),$('#pcMsg'))};
+$('#cpCsv').onclick=()=>{const[y,m]=ym;copy('名前,時給,日数,労働分,深夜分,残業分,基本給,深夜手当,残業手当,交通費,支給額\n'+payroll(y,m).map(r=>[r.E.name,r.E.wage,r.days,r.work,r.night,r.ot,r.base,r.nAdd,r.oAdd,r.tr,r.total].join(',')).join('\n'),$('#pcMsg'))};
+$('#mPrev').onclick=()=>{ym=ym[1]==1?[ym[0]-1,12]:[ym[0],ym[1]-1];renderPay()};
+$('#mNext').onclick=()=>{ym=ym[1]==12?[ym[0]+1,1]:[ym[0],ym[1]+1];renderPay()};
+
+/* ---- 従業員・設定 ---- */
+let edEmp=null;
+$('#sf').addEventListener('submit',ev=>{
+  ev.preventDefault();const v={name:$('#fN').value.trim(),kana:$('#fK').value.trim(),wage:+$('#fW').value||0,trans:+$('#fT').value||0,alias:$('#fA').value.split(/[、,，\s]+/).map(s=>s.trim()).filter(Boolean)};if(!v.name)return;
+  if(edEmp)Object.assign(edEmp,v);else S.emps.push({id:uid(),...v});
+  endEdit();saveDraft();save();
+});
+function endEdit(){edEmp=null;$('#sfT').textContent='スタッフを追加';$('#fB').textContent='追加';$('#fX').hidden=$('#fD').hidden=true;$('#fD').textContent='このスタッフを削除';delete $('#fD').dataset.sure;$('#sf').reset();$('#fT').value=0}
+$('#fX').onclick=()=>{endEdit();saveDraft()};
+$('#fD').onclick=()=>{const b=$('#fD');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='シフトも消えます。もう一度押す';return}const id=edEmp.id;S.emps=S.emps.filter(x=>x.id!==id);S.shifts=S.shifts.filter(x=>x.emp!==id);endEdit();saveDraft();save()};
+$('#sl').addEventListener('click',ev=>{
+  const e=ev.target.closest('[data-ed]');
+  if(e){edEmp=empOf(e.dataset.ed);$('#fN').value=edEmp.name;$('#fK').value=edEmp.kana||'';$('#fW').value=edEmp.wage;$('#fT').value=edEmp.trans||0;$('#fA').value=(edEmp.alias||[]).join('、');$('#sfT').textContent=edEmp.name+'さんを編集';$('#fB').textContent='保存';$('#fX').hidden=$('#fD').hidden=false;$('#sfT').scrollIntoView({behavior:'smooth',block:'start'})}
+});
+$('#cf').addEventListener('submit',ev=>{ev.preventDefault();S.minStaff=Math.max(1,+$('#cMs').value||2);S.store=$('#cN').value.trim();S.nightRate=+$('#cNr').value||0;S.otRate=+$('#cOr').value||0;S.round=$('#cR').value;S.open=$('#cOp').value||'10:30';S.close=$('#cCl').value||'20:30';S.days=[...document.querySelectorAll('#cD input:checked')].map(i=>+i.value);save()});
+
+/* ---- LINE取込 ---- */
+let parsed=[];
+const z2h=s=>s.replace(/[０-９：／～－]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[〜~ー―−–—]/g,'-');
+const hira=s=>String(s||'').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
+const rawKeys=e=>{const n=e.name.replace(/\s/g,''),sp=e.name.split(/\s+/).filter(Boolean),ks=(e.kana||'').split(/\s+/).filter(Boolean);
+  const k=[n,...sp,...(e.alias||[]),(e.kana||'').replace(/\s/g,''),...ks];if(n.length>=3)k.push(n.slice(0,2));
+  return[...new Set(k.map(x=>hira(x).trim()).filter(x=>x.length>=2))]};
+const keys=e=>rawKeys(e).filter(k=>!S.emps.some(o=>o!==e&&rawKeys(o).includes(k)));
+function findEmps(t){t=hira(t.replace(/\s/g,''));const hits=[];
+  for(const e of S.emps){let best=null;for(const k of keys(e)){const i=t.indexOf(k);if(i>=0&&(!best||i<best.i))best={e,i}}if(best)hits.push(best)}
+  return hits.sort((a,b)=>a.i-b.i).map(x=>x.e)}
+function findEmp(t){return findEmps(t)[0]||null}
+function yearFor(m){const t=new Date(),cm=t.getMonth()+1;let y=t.getFullYear();if(m-cm>6)y--;if(cm-m>6)y++;return y}
+const TR=/(\d{1,2})\s*(?::|時)\s*(\d{2})?\s*分?\s*(?:-|から)\s*(\d{1,2})\s*(?::|時)?\s*(\d{2})?|(\d{1,2})\s*(?:-|から)\s*(\d{1,2})(?![\d\/月日])/g;
+const DT=/(?:(\d{1,2})\s*[\/月]\s*)?(\d{1,2})\s*(?:日|(?=\s*[\(（]))|(\d{1,2})\s*\/\s*(\d{1,2})/;
+function localParse(text){
+  const out=[];let speaker=null,curDate=null,lastM=new Date().getMonth()+1;
+  const mkDate=(m,d)=>yearFor(m)+'-'+pad(m)+'-'+pad(d);
+  for(const raw of text.split(/\n/)){
+    let line=z2h(raw).replace(/^\s*\d{1,2}:\d{2}\s+/,'');   /* LINEの送信時刻を外す */
+    if(/^\s*\d{4}[.\/]\d{1,2}[.\/]\d{1,2}/.test(line)){const q=line.match(/(\d{4})[.\/](\d{1,2})[.\/](\d{1,2})/);curDate=q[1]+'-'+pad(+q[2])+'-'+pad(+q[3]);lastM=+q[2];continue}
+    const ranges=[];let mt;TR.lastIndex=0;
+    while(mt=TR.exec(line)){const sh=+(mt[1]??mt[5]),eh=+(mt[3]??mt[6]);if(sh>29||eh>29)continue;ranges.push({i:mt.index,j:mt.index+mt[0].length,start:pad(sh%24)+':'+(mt[2]||'00'),end:pad(eh%24)+':'+(mt[4]||'00')})}
+    const taken=k=>ranges.some(r=>k>=r.i&&k<r.j);
+    for(const q of line.matchAll(/(\d{1,2})\s*(?::|時)\s*(\d{2})?\s*分?\s*(以降|から|-)(?!\s*\d)/g))if(!taken(q.index))ranges.push({i:q.index,j:q.index+q[0].length,start:pad(+q[1]%24)+':'+(q[2]||'00'),end:S.close,oe:q[3]!=='以降'});
+    for(const q of line.matchAll(/(?:^|[^\d:])-\s*(\d{1,2})\s*(?::|時)\s*(\d{2})?|(\d{1,2})\s*(?::|時)\s*(\d{2})?\s*まで/g))if(!taken(q.index+1))ranges.push({i:q.index,j:q.index+q[0].length,start:S.open,end:pad(+(q[1]??q[3])%24)+':'+((q[2]??q[4])||'00')});
+    for(const q of line.matchAll(/終日|通し|オープンラスト|オーラス/g))ranges.push({i:q.index,j:q.index+q[0].length,start:S.open,end:S.close});
+    /* 日付（時間の部分を除いて探す） */
+    let rest=line;for(const r of ranges.slice().reverse())rest=rest.slice(0,r.i)+' '.repeat(r.j-r.i)+rest.slice(r.j);
+    const dm=rest.match(DT);let lineDate=null;
+    if(dm){const m=dm[3]?+dm[3]:dm[1]?+dm[1]:lastM,d=dm[4]?+dm[4]:+dm[2];if(m>=1&&m<=12&&d>=1&&d<=31){lastM=m;lineDate=mkDate(m,d)}}
+    const names=findEmps(rest.replace(/^[\s\d\/月日()（）月火水木金土]*/,''));
+    if(lineDate)curDate=lineDate;
+    if(!ranges.length){if(names.length===1&&!lineDate)speaker=names[0];continue}
+    if(/休み|お休み|出れません|出られません/.test(rest)&&!ranges.length)continue;
+    const date=lineDate||curDate;if(!date)continue;
+    const brk=(line.match(/休憩\s*(\d+)\s*分/)||[])[1]||((line.match(/休憩\s*(\d+(?:\.\d+)?)\s*(?:時間|h)/)||[])[1]*60)||0;
+    const who=names.length?names:[speaker];
+    for(const r of ranges)for(const e of who)out.push({emp:e?e.id:'',date,start:r.start,end:r.end,brk:+brk||0,src:raw.trim(),on:true,oe:r.oe});
+  }
+  /* 「9:30-」のように終わりが書いていない時間は、その日の次の入り時間まで（なければ閉店まで） */
+  for(const a of out)if(a.oe){const nx=out.filter(b=>b.date===a.date&&b.start>a.start).map(b=>b.start).sort()[0];a.end=nx||S.close;delete a.oe}
+  /* 同じ人・同じ日で、ほかのシフトにふくまれるものは消す（例：「終日」と「19:00以降」） */
+  return mergeSh(out.filter((a,i)=>!out.some((b,j)=>j!==i&&b.emp&&b.emp===a.emp&&b.date===a.date&&cover(b,a)&&(!cover(a,b)||j<i))));
+}
+/* 同じ人・同じ日で続いている時間（10:30-15:30 と 15:30-20:30 など）は1つにまとめる */
+function mergeSh(list){
+  const mm=t=>{const[x,y]=t.split(':').map(Number);return x*60+y};
+  const res=[];
+  for(const a of list.slice().sort((x,y)=>(x.emp+x.date).localeCompare(y.emp+y.date)||mm(x.start)-mm(y.start))){
+    const last=res[res.length-1];
+    if(last&&a.emp&&last.emp===a.emp&&last.date===a.date&&mm(a.start)<=mm(last.end)&&mm(last.end)>mm(last.start)){
+      if(mm(a.end)>mm(last.end)||mm(a.end)<mm(a.start))last.end=a.end;
+      last.brk=(last.brk||0)+(a.brk||0);if(a.src&&!last.src.includes(a.src))last.src+=' ／ '+a.src;
+    }else res.push({...a});
+  }
+  return res.sort((x,y)=>x.date.localeCompare(y.date)||kanaOf(empOf(x.emp)||{name:'ん'}).localeCompare(kanaOf(empOf(y.emp)||{name:'ん'}),'ja')||mm(x.start)-mm(y.start));
+}
+function cover(b,a){const m=t=>{const[x,y]=t.split(':').map(Number);return x*60+y};let bs=m(b.start),be=m(b.end),as=m(a.start),ae=m(a.end);if(be<=bs)be+=1440;if(ae<=as)ae+=1440;return bs<=as&&ae<=be}
+function renderParsed(){
+  if(!parsed.length){$('#prev2').innerHTML='<p class="empty">シフトを読み取れませんでした。日付と時間（例：12/8 10-17）が入っているか見てください。「うまく読めないとき（AI）」も試せます。</p>';$('#imp').hidden=true;return}
+  const opts=v=>'<option value="">← 名前を選んでください</option>'+SE().map(e=>`<option value="${esc(e.id)}" ${e.id===v?'selected':''}>${esc(e.name)}</option>`).join('');
+  $('#prev2').innerHTML=parsed.map((p,i)=>`<div class="prow" data-i="${i}"><input type="checkbox" data-k="on" ${p.on?'checked':''} aria-label="取り込む"><select data-k="emp">${opts(p.emp)}</select><input type="date" data-k="date" value="${esc(p.date)}"><input type="time" data-k="start" value="${esc(p.start)}" aria-label="始まり"><input type="time" data-k="end" value="${esc(p.end)}" aria-label="終わり"><div class="src">${esc(p.src)}</div></div>`).join('');
+  $('#imp').hidden=false;$('#imp').textContent=`チェックした${parsed.filter(p=>p.on).length}件を追加`;
+}
+$('#prev2').addEventListener('change',ev=>{const r=ev.target.closest('.prow'),k=ev.target.dataset.k;if(!r||!k)return;parsed[+r.dataset.i][k]=k==='on'?ev.target.checked:ev.target.value;$('#imp').textContent=`チェックした${parsed.filter(p=>p.on).length}件を追加`});
+$('#parse').onclick=()=>{parsed=localParse($('#lt').value);$('#pMsg').textContent=parsed.length?parsed.length+'件見つかりました':'';renderParsed()};
+$('#parseAI').onclick=async()=>{
+  const t=$('#lt').value.trim();if(!t)return;$('#pMsg').textContent='AIが読み取り中…';
+  const today=ds(new Date());
+  try{
+    const r=await ai.json(`あなたは店舗のシフト担当です。以下はLINEで従業員から届いたシフト報告です。今日は${today}です。年が書かれていない日付は今日に近い未来の日付として解釈してください。従業員一覧（名前・ふりがな・呼び名）: ${JSON.stringify(S.emps.map(e=>({name:e.name,kana:e.kana||'',alias:e.alias||[]})))}。名字・下の名前・ひらがな・呼び名で書かれていても一覧のnameに合わせてください（合わなければ書かれている名前のまま）。1行に複数の名前がある場合は人ごとに分けてください。日付だけの行はその下の行の日付です。開店は${S.open}、閉店は${S.close}です。「終日」「通し」は開店〜閉店、「19:00以降」は19:00〜閉店です。「9:30-」のように終わりがない時間は、その日の次の入り時間まで（次がなければ閉店まで）です。カタカナ・ひらがなの名前も一覧に合わせてください。同じ人の同じ日で重なる時間は1つにまとめてください。休みの報告は含めないでください。\n出力はJSON配列のみ: [{"name":"従業員名","date":"YYYY-MM-DD","start":"HH:MM","end":"HH:MM","break":休憩分数,"src":"元の文の該当部分"}]\n\n--- LINE ---\n${t}`,{modelTier:'quick'});
+    parsed=(Array.isArray(r)?r:[]).filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&/^\d{1,2}:\d{2}$/.test(x.start)&&/^\d{1,2}:\d{2}$/.test(x.end)).map(x=>{const e=S.emps.find(e=>e.name===x.name)||findEmp(String(x.name||''));return{emp:e?e.id:'',date:x.date,start:x.start.padStart(5,'0'),end:x.end.padStart(5,'0'),brk:+x.break||0,src:String(x.src||x.name||''),on:true}});
+    parsed=mergeSh(parsed);$('#pMsg').textContent=parsed.length+'件見つかりました';renderParsed();
+  }catch(e){$('#pMsg').textContent=e&&e.code==='rate_limited'?'混み合っています。少し待つか「読み取る」を使ってください':'AIで読み取れませんでした。「読み取る」を使ってください';if(e&&e.code==='not_granted')$('#parseAI').hidden=true}
+};
+$('#imp').onclick=()=>{
+  const ok=parsed.filter(p=>p.on&&p.emp&&p.date&&p.start&&p.end);const miss=parsed.filter(p=>p.on&&!p.emp).length;
+  const keys2=new Set(ok.map(p=>p.emp+'|'+p.date));S.shifts=S.shifts.filter(x=>!keys2.has(x.emp+'|'+x.date));for(const p of ok)S.shifts.push({id:uid(),emp:p.emp,date:p.date,start:p.start,end:p.end,brk:p.brk||0})
+  if(S.sample&&ok.length)delete S.sample;
+  parsed=parsed.filter(p=>!(p.on&&p.emp));if(!parsed.length)$('#lt').value='';saveDraft();renderParsed();$('#pMsg').textContent=ok.length+'件追加しました'+(miss?`（名前未選択の${miss}件は残しています）`:'');
+  const off=ok.filter(p=>!S.days.includes(pd(p.date).getDay())).length;if(off)$('#pMsg').textContent+=`。営業日以外の日付が${off}件あります（給与には含まれます）`;
+  if(ok.length){const d=pd(ok[0].date);sm=[d.getFullYear(),d.getMonth()+1];save()}
+};
+
+try{const d=JSON.parse(sessionStorage.getItem('draft')||'null');if(d){$('#lt').value=d.lt||'';$('#fN').value=d.fN||'';$('#fW').value=d.fW||'';$('#fT').value=d.fT||0;if(d.sm)sm=d.sm;if(d.ym)ym=d.ym;if(d.view)view=d.view}}catch(e){}
+route();render();st('読み込み中…');load();
+}
+</script>
+</body>
+</html>
