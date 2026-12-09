@@ -237,7 +237,7 @@ const cache=()=>{try{localStorage.setItem('shiftapp_gs',JSON.stringify({S,ver}))
 /* Apps ScriptのAPI（config.jsのAPI_URL）を google.script.run と同じ形で呼ぶ */
 if(window.API_URL&&!(window.google&&google.script)){
   const call=(ok,ng,fn,args)=>fetch(window.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args})})
-    .then(r=>r.json()).then(r=>{if(r&&r.error)throw new Error(r.error);ok&&ok(r)}).catch(e=>ng&&ng(e));
+    .then(r=>r.text()).then(t=>{let r;try{r=JSON.parse(t)}catch(_){const m=t.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();throw new Error('応答がJSONではありません：'+m.slice(0,160))}if(r&&r.error)throw new Error(r.error);ok&&ok(r)}).catch(e=>ng&&ng(e));
   const runner=()=>{let ok,ng;const o={withSuccessHandler(f){ok=f;return o},withFailureHandler(f){ng=f;return o},
     getData(...a){call(ok,ng,'getData',a)},saveData(...a){call(ok,ng,'saveData',a)}};return o};
   window.google={script:{get run(){return runner()}}};
@@ -267,7 +267,7 @@ function load(){
     $('#pinDlg').open&&$('#pinDlg').close();
     if(r&&r.data&&r.ver){S=r.data;ver=r.ver;norm();cache();render();st('保存しました')}
     else if(r&&r.data){ver='';S=r.data;norm();save()}   /* 初回：最初のデータをシートに書き込む */
-  }).withFailureHandler(e=>st('読み込めませんでした（電波を確認してください）')).getData(pin);
+  }).withFailureHandler(e=>st('読み込めませんでした：'+((e&&e.message)||e))).getData(pin);
 }
 let pin='';try{pin=localStorage.getItem('shiftpin')||''}catch(e){}
 function askPin(){st('暗証番号を入れてください');$('#pinErr').hidden=!pin;$('#pinIn').value='';if(!$('#pinDlg').open)$('#pinDlg').showModal();$('#pinIn').focus()}
