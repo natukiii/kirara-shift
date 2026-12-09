@@ -1,0 +1,177 @@
+/**
+ * シフト・給料管理（Googleスプレッドシート版）
+ * データはスプレッドシートの「スタッフ」「シフト」「設定」シートに保存されます。
+ * 画面（HTML）はGoogleドライブの「季らら_アプリ画面.html」の一番新しいものを読み込みます。
+ * → 画面の更新はドライブのファイルを入れ替えるだけで反映され、デプロイし直す必要はありません。
+ */
+
+// ▼ 暗証番号（好きな数字に変えてから保存してください）
+const PIN = '0000';
+
+const UI_NAME = '季らら_アプリ画面.html';
+
+/** GitHub Pages版の画面から呼ばれるAPI（getData / saveData） */
+function doPost(e) {
+  let res;
+  try {
+    const req = JSON.parse(e.postData.contents);
+    const args = req.args || [];
+    if (req.fn === 'getData') res = getData(args[0]);
+    else if (req.fn === 'saveData') res = saveData(args[0], args[1], args[2]);
+    else if (req.fn === 'ui') {   // 画面本体（ドライブの「季らら_公開画面.html」の最新）
+      const f = latest_('季らら_公開画面.html');
+      return ContentService.createTextOutput(f ? f.getBlob().getDataAsString('UTF-8') : '').setMimeType(ContentService.MimeType.TEXT);
+    }
+    else res = { error: 'unknown' };
+  } catch (err) {
+    res = { error: String(err && err.message || err) };
+  }
+  return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function latest_(name) {
+  let best = null;
+  const it = DriveApp.getFilesByName(name);
+  while (it.hasNext()) {
+    const f = it.next();
+    if (f.isTrashed()) continue;
+    if (!best || f.getDateCreated() > best.getDateCreated()) best = f;
+  }
+  return best;
+}
+
+function doGet() {
+  let out, conf = {};
+  try { const f = latest_('季らら_設定.json'); if (f) conf = JSON.parse(f.getBlob().getDataAsString('UTF-8')); } catch (e) {}
+  try { const f = latest_(UI_NAME); if (f) out = HtmlService.createHtmlOutput(f.getBlob().getDataAsString('UTF-8')); } catch (e) {}
+  if (!out) out = HtmlService.createHtmlOutputFromFile('index');
+  out.setTitle(conf.title || 'シフト管理').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  // ホーム画面・タブのアイコン（設定ファイルのURL → なければドライブの「季らら_アイコン.png」）
+  const urls = [];
+  if (conf.faviconUrl) urls.push(conf.faviconUrl);
+  try { const ic = latest_('季らら_アイコン.png'); if (ic) urls.push('https://drive.google.com/uc?export=download&id=' + ic.getId() + '&ext=.png'); } catch (e) {}
+  for (const u of urls) { try { out.setFaviconUrl(u); break; } catch (e) {} }
+  return out;
+}
+
+/**
+ * 最初に1回だけ、関数「setup」を選んで「実行」してください（許可画面が出たら許可）。
+ */
+function setup() {
+  const ss = book_();
+  sheet_('スタッフ', STAFF_H); sheet_('シフト', SHIFT_H); sheet_('設定', CONF_H);
+  DriveApp.getFilesByName(UI_NAME);
+  Logger.log('準備できました。データの保存先: ' + ss.getUrl());
+}
+
+function book_() {
+  let ss = null;
+  try { ss = SpreadsheetApp.getActiveSpreadsheet(); } catch (e) {}
+  if (ss) return ss;
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('SHEET_ID');
+  if (id) return SpreadsheetApp.openById(id);
+  ss = SpreadsheetApp.create('季らら シフト（データ）');
+  props.setProperty('SHEET_ID', ss.getId());
+  return ss;
+}
+
+function sheet_(name, header) {
+  const ss = book_();
+  let sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.getRange(1, 1, 1, header.length).setValues([header]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+// 見やすい列＋その他の項目はJSON列に入れる（新しい項目が増えてもこのファイルは変えなくてよい）
+const STAFF_H = ['ID', '名前', 'ふりがな', '時給', '交通費（1日）', 'LINEでの呼び名', 'その他'];
+const SHIFT_H = ['ID', '日付', 'スタッフID', '名前', '始まり', '終わり', '休憩（分）', 'その他'];
+const CONF_H = ['項目', '値'];
+
+function rows_(sh) {
+  const n = sh.getLastRow();
+  if (n < 2) return [];
+  return sh.getRange(2, 1, n - 1, sh.getLastColumn()).getDisplayValues();
+}
+function js_(s) { try { return s ? JSON.parse(s) : {}; } catch (e) { return {}; } }
+function rest_(o, keys) { const r = {}; Object.keys(o).forEach(k => { if (keys.indexOf(k) < 0) r[k] = o[k]; }); return Object.keys(r).length ? JSON.stringify(r) : ''; }
+
+function readConf_() {
+  const c = {};
+  rows_(sheet_('設定', CONF_H)).forEach(r => { if (r[0]) c[r[0]] = r[1]; });
+  return c;
+}
+
+function okPin_(pin) { return String(pin || '') === String(PIN); }
+
+/** 画面から呼ばれる：全データを読む */
+function getData(pin) {
+  if (!okPin_(pin)) return { needPin: true };
+  return readAll_();
+}
+
+function readAll_() {
+  const c = readConf_();
+  if (!c.version) return { ver: '', data: SEED };
+  const emps = rows_(sheet_('スタッフ', STAFF_H)).filter(r => r[0]).map(r => Object.assign(js_(r[6]), {
+    id: r[0], name: r[1], kana: r[2], wage: Number(r[3]) || 0, trans: Number(r[4]) || 0,
+    alias: String(r[5] || '').split(/[、,，\s]+/).filter(String)
+  }));
+  const shifts = rows_(sheet_('シフト', SHIFT_H)).filter(r => r[0]).map(r => Object.assign(js_(r[7]), {
+    id: r[0], date: r[1], emp: r[2], start: r[4], end: r[5], brk: Number(r[6]) || 0
+  }));
+  let conf = js_(c.json);
+  if (!c.json) {   // 古い形式の設定を読む
+    conf = { store: c.store || '', nightRate: Number(c.nightRate || 25), otRate: Number(c.otRate || 25),
+      round: c.round || 'floor', minStaff: Number(c.minStaff || 2), open: c.open || '10:30', close: c.close || '20:30',
+      days: String(c.days || '1,2').split(',').filter(String).map(Number) };
+  }
+  conf.emps = emps; conf.shifts = shifts;
+  return { ver: c.version, data: conf };
+}
+
+function write_(sh, header, rows) {
+  sh.clearContents();
+  const all = [header].concat(rows);
+  const rg = sh.getRange(1, 1, all.length, header.length);
+  rg.setNumberFormat('@');
+  rg.setValues(all);
+  sh.getRange(1, 1, 1, header.length).setFontWeight('bold');
+}
+
+/** 画面から呼ばれる：全データを保存（ほかの端末が先に保存していたら、その内容を返す） */
+function saveData(json, baseVer, pin) {
+  if (!okPin_(pin)) return { needPin: true };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const cur = readConf_().version || '';
+    if (cur && baseVer !== cur) {
+      const fresh = readAll_();
+      return { conflict: true, ver: fresh.ver, data: fresh.data };
+    }
+    const S = JSON.parse(json);
+    const name = {};
+    S.emps.forEach(e => { name[e.id] = e.name; });
+    write_(sheet_('スタッフ', STAFF_H), STAFF_H, S.emps.map(e => [e.id, e.name, e.kana || '', String(e.wage || 0),
+      String(e.trans || 0), (e.alias || []).join('、'), rest_(e, ['id', 'name', 'kana', 'wage', 'trans', 'alias'])]));
+    const sh = S.shifts.slice().sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+    write_(sheet_('シフト', SHIFT_H), SHIFT_H, sh.map(x => [x.id, x.date, x.emp, name[x.emp] || '', x.start, x.end,
+      String(x.brk || 0), rest_(x, ['id', 'date', 'emp', 'start', 'end', 'brk'])]));
+    const conf = {}; Object.keys(S).forEach(k => { if (k !== 'emps' && k !== 'shifts') conf[k] = S[k]; });
+    const ver = String(Date.now());
+    write_(sheet_('設定', CONF_H), CONF_H, [
+      ['店舗名', S.store || ''], ['json', JSON.stringify(conf)], ['version', ver]
+    ]);
+    return { ver: ver };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// 最初に入れておくデータ（シートが空のときだけ使います）
+const SEED = { store: "", emps: [], shifts: [] };
