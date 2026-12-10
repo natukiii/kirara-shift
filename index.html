@@ -89,6 +89,7 @@ main{max-width:1100px;margin:0 auto;padding:20px max(4vw,16px) 60px}
 <section id="v-shift" hidden>
   <div class="mnav"><button id="prev" aria-label="前の月">‹</button><h2 id="wkT" class="n"></h2><button id="next" aria-label="次の月">›</button></div>
   <button id="thisW" class="back" hidden>今月に戻る</button>
+  <button id="goAuto" class="pri" style="width:100%;margin:4px 0 10px">自動でシフトを組む</button>
   <div class="wk" id="wk"></div>
   <div class="bar" style="margin-top:16px"><button id="cpW" class="pri">この月のシフトをLINE用にコピー</button><span id="cpMsg" class="cnt"></span></div>
 </section>
@@ -104,6 +105,34 @@ textarea{min-height:220px;resize:vertical}
 .prow .src{font-size:14px;color:var(--sub);overflow-wrap:anywhere}
 @media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}.prow{grid-template-columns:32px minmax(0,1fr) minmax(0,1fr);grid-template-areas:'c e e' '. d d' '. s n' '. x x'}}
 </style>
+<style>
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px 14px}
+.chip{min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);font-weight:700;font-size:16px}
+.chip.off{background:#d63b5a;border-color:#d63b5a;color:#fff;text-decoration:line-through}
+.chip.pick{background:var(--em);border-color:var(--em);color:#fff}
+.astep{font-size:19px;margin:18px 0 8px}
+.prow2{display:flex;justify-content:space-between;gap:10px;padding:10px 16px;border-top:1px solid var(--line)}
+.prow2 span{white-space:nowrap;color:var(--sub)}
+.warn{color:#d63b5a;font-weight:700}
+.chk{display:flex;gap:10px;align-items:center;font-size:16px;color:var(--ink);font-weight:500;margin:6px 0}
+.chk input{width:22px;min-height:22px;-webkit-appearance:auto;appearance:auto}
+.avr{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;margin-top:6px}
+.avr .chk{margin:0;white-space:nowrap}
+.slr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 80px 48px;gap:8px;align-items:center;margin-top:6px}
+.slr button{padding:0;min-height:44px;border-color:var(--line)}
+</style>
+<section id="v-auto" hidden>
+  <div class="mnav"><button id="aPrev" aria-label="前の月">‹</button><h2 id="aT" class="n"></h2><button id="aNext" aria-label="次の月">›</button></div>
+  <h3 class="astep">① 休みの人を押す（×になります）</h3>
+  <div id="aOff"></div>
+  <h3 class="astep">② シフト案を作る</h3>
+  <label class="chk"><input type="checkbox" id="aKeep" checked>シフトが入っている日はそのままにする</label>
+  <button id="aGen" class="pri" style="width:100%">シフト案を作る</button>
+  <div id="aRes"></div>
+  <div class="bar" style="margin-top:12px"><button id="aOk" class="pri" hidden>この案で決定</button><button id="aAgain" class="ghost" hidden>別の案を作る</button><button id="aBack" class="ghost">シフト表に戻る</button></div>
+  <p class="cnt">一人ずつの「入れる曜日・時間」と「月の希望回数」はスタッフの画面で、1日の枠（時間と人数）は設定で変えられます。</p>
+</section>
+
 <section id="v-line" hidden>
   
   <div class="two">
@@ -167,6 +196,8 @@ td.r,th.r{text-align:right}tfoot td{font-weight:800;border-top:2px solid var(--i
     <div><label for="fW">時給（円）</label><input id="fW" type="number" inputmode="numeric" min="0" required></div>
     <div><label for="fT">交通費（1日・円）</label><input id="fT" type="number" inputmode="numeric" min="0" value="0"></div>
     <div><label for="fA">LINEでの呼び名</label><input id="fA" placeholder="例：しょう"></div>
+    <div><label for="fWant">月の希望回数（0は指定なし）</label><input id="fWant" type="number" inputmode="numeric" min="0" value="0"></div>
+    <div style="grid-column:1/-1"><label>入れる曜日と時間</label><div id="fAv"></div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;grid-column:1/-1"><button class="pri" id="fB">追加</button><button type="button" class="ghost" id="fX" hidden>やめる</button><button type="button" class="ghost" id="fD" hidden style="margin-left:auto">このスタッフを削除</button></div>
   </form>
 </section>
@@ -188,6 +219,7 @@ td.r,th.r{text-align:right}tfoot td{font-weight:800;border-top:2px solid var(--i
     <div><label for="cOr">残業割増（1日8時間超）%</label><input id="cOr" type="number" min="0"></div>
     <fieldset style="border:0;padding:0;margin:0;grid-column:1/-1"><legend style="font-size:13px;color:var(--sub);font-weight:700">営業日</legend><div id="cD" style="display:flex;gap:6px;flex-wrap:wrap"></div></fieldset>
     <div><label for="cMs">最低人数（これより少ないと赤）</label><input id="cMs" type="number" inputmode="numeric" min="1"></div>
+    <div style="grid-column:1/-1"><label>1日のシフト枠（自動で組むときに使います）</label><div id="cSl"></div><button type="button" id="cSlAdd" class="ghost" style="margin-top:6px">＋ 枠を追加</button></div>
     <div><label for="cOp">開店時間（「終日」の始まり）</label><input id="cOp" type="time"></div>
     <div><label for="cCl">閉店時間（「終日」「以降」の終わり）</label><input id="cCl" type="time"></div>
     <div><label for="cR">円未満の端数</label><select id="cR"><option value="floor">切り捨て</option><option value="round">四捨五入</option><option value="ceil">切り上げ</option></select></div>
@@ -211,6 +243,7 @@ dialog h3{margin:0 0 12px}
   <div style="margin-bottom:10px"><label for="dE">スタッフ</label><select id="dE"></select></div>
   <div class="g2"><div><label for="dD">日付</label><input id="dD" type="date" required></div><div><label for="dB">休憩（何分）</label><input id="dB" type="number" min="0" value="0"></div></div>
   <div class="g2"><div><label for="dS">始まり</label><input id="dS" type="time" required></div><div><label for="dEn">終わり</label><input id="dEn" type="time" required></div></div>
+  <div id="dSub" style="margin-top:6px"></div>
   <div class="bar" style="margin:14px 0 0"><button type="button" id="dDel" class="ghost" style="margin-right:auto">削除</button><button type="button" id="dX" class="ghost">閉じる</button><button id="dOk" class="pri">保存</button></div>
 </form></dialog>
 
@@ -354,13 +387,14 @@ function render(){
   $('#sname').textContent=S.store||'シフト・給与管理';document.title=S.store?S.store+' シフト':'シフト・給与管理';
   $('#samp').hidden=!S.sample;
   renderWeek();renderPay();renderStaff();
+  try{renderSlots();if(!edEmp)renderAv(null);if(view==='auto')renderAuto()}catch(e){}
   $('#cD').innerHTML=[1,2,3,4,5,6,0].map(i=>`<label style="display:flex;gap:6px;align-items:center;min-height:44px;padding:0 12px;border:1.5px solid var(--line);border-radius:10px;color:var(--ink);font-size:16px"><input type="checkbox" value="${i}" ${S.days.includes(i)?'checked':''} style="width:20px;min-height:20px">${WD[i]}</label>`).join('');$('#cOp').value=S.open;$('#cMs').value=S.minStaff||2;$('#cCl').value=S.close;$('#cN').value=S.store||'';$('#cNr').value=S.nightRate;$('#cOr').value=S.otRate;$('#cR').value=S.round||'floor';
 }
 let view='shift';
-function go(v){view=v;route();saveDraft();scrollTo(0,0)}
+function go(v){view=v;route();if(v==='auto')renderAuto();saveDraft();scrollTo(0,0)}
 $('#nav').addEventListener('click',ev=>{const a=ev.target.closest('a');if(!a)return;ev.preventDefault();go(a.getAttribute('href').slice(1))});
 function route(){
-  const ok=['shift','line','pay','staff','config'].includes(view)?view:'shift';
+  const ok=['shift','auto','line','pay','staff','config'].includes(view)?view:'shift';
   for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!=='v-'+ok;
   for(const a of document.querySelectorAll('nav a'))a.classList.toggle('on',a.getAttribute('href')==='#'+ok);
 }
@@ -373,7 +407,7 @@ function openDlg(sh,date){
   $('#dE').innerHTML=SE().map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('');
   $('#dT').textContent=sh?'シフトを直す':'シフトを追加';$('#dDel').textContent='このシフトを消す';delete $('#dDel').dataset.sure;$('#dDel').hidden=!sh;
   $('#dE').value=sh?sh.emp:S.emps[0].id;$('#dD').value=sh?sh.date:date;$('#dS').value=sh?sh.start:'10:00';$('#dEn').value=sh?sh.end:'17:00';$('#dB').value=sh?sh.brk:0;
-  $('#dlg').showModal();
+  $('#dlg').showModal();renderSub();
 }
 function personShift(id){const[y,m]=ym,pre=y+'-'+pad(m)+'-',e=empOf(id);
   const l=S.shifts.filter(x=>x.emp===id&&x.date.startsWith(pre)).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
@@ -424,18 +458,98 @@ $('#mNext').onclick=()=>{ym=ym[1]==12?[ym[0]+1,1]:[ym[0],ym[1]+1];renderPay()};
 /* ---- 従業員・設定 ---- */
 let edEmp=null;
 $('#sf').addEventListener('submit',ev=>{
-  ev.preventDefault();const v={name:$('#fN').value.trim(),kana:$('#fK').value.trim(),wage:+$('#fW').value||0,trans:+$('#fT').value||0,alias:$('#fA').value.split(/[、,，\s]+/).map(s=>s.trim()).filter(Boolean)};if(!v.name)return;
+  ev.preventDefault();const v={name:$('#fN').value.trim(),kana:$('#fK').value.trim(),wage:+$('#fW').value||0,trans:+$('#fT').value||0,alias:$('#fA').value.split(/[、,，\s]+/).map(s=>s.trim()).filter(Boolean),want:Math.max(0,+$('#fWant').value||0),avail:readAv()};if(!v.name)return;
   if(edEmp)Object.assign(edEmp,v);else S.emps.push({id:uid(),...v});
   endEdit();saveDraft();save();
 });
-function endEdit(){edEmp=null;$('#sfT').textContent='スタッフを追加';$('#fB').textContent='追加';$('#fX').hidden=$('#fD').hidden=true;$('#fD').textContent='このスタッフを削除';delete $('#fD').dataset.sure;$('#sf').reset();$('#fT').value=0}
+function endEdit(){edEmp=null;$('#sfT').textContent='スタッフを追加';$('#fB').textContent='追加';$('#fX').hidden=$('#fD').hidden=true;$('#fD').textContent='このスタッフを削除';delete $('#fD').dataset.sure;$('#sf').reset();$('#fT').value=0;$('#fWant').value=0;renderAv(null)}
 $('#fX').onclick=()=>{endEdit();saveDraft()};
 $('#fD').onclick=()=>{const b=$('#fD');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='シフトも消えます。もう一度押す';return}const id=edEmp.id;S.emps=S.emps.filter(x=>x.id!==id);S.shifts=S.shifts.filter(x=>x.emp!==id);endEdit();saveDraft();save()};
 $('#sl').addEventListener('click',ev=>{
   const e=ev.target.closest('[data-ed]');
-  if(e){edEmp=empOf(e.dataset.ed);$('#fN').value=edEmp.name;$('#fK').value=edEmp.kana||'';$('#fW').value=edEmp.wage;$('#fT').value=edEmp.trans||0;$('#fA').value=(edEmp.alias||[]).join('、');$('#sfT').textContent=edEmp.name+'さんを編集';$('#fB').textContent='保存';$('#fX').hidden=$('#fD').hidden=false;$('#sfT').scrollIntoView({behavior:'smooth',block:'start'})}
+  if(e){edEmp=empOf(e.dataset.ed);$('#fN').value=edEmp.name;$('#fK').value=edEmp.kana||'';$('#fW').value=edEmp.wage;$('#fT').value=edEmp.trans||0;$('#fA').value=(edEmp.alias||[]).join('、');$('#fWant').value=edEmp.want||0;renderAv(edEmp);$('#sfT').textContent=edEmp.name+'さんを編集';$('#fB').textContent='保存';$('#fX').hidden=$('#fD').hidden=false;$('#sfT').scrollIntoView({behavior:'smooth',block:'start'})}
 });
-$('#cf').addEventListener('submit',ev=>{ev.preventDefault();S.minStaff=Math.max(1,+$('#cMs').value||2);S.store=$('#cN').value.trim();S.nightRate=+$('#cNr').value||0;S.otRate=+$('#cOr').value||0;S.round=$('#cR').value;S.open=$('#cOp').value||'10:30';S.close=$('#cCl').value||'20:30';S.days=[...document.querySelectorAll('#cD input:checked')].map(i=>+i.value);save()});
+$('#cf').addEventListener('submit',ev=>{ev.preventDefault();S.minStaff=Math.max(1,+$('#cMs').value||2);S.store=$('#cN').value.trim();S.nightRate=+$('#cNr').value||0;S.otRate=+$('#cOr').value||0;S.round=$('#cR').value;S.open=$('#cOp').value||'10:30';S.close=$('#cCl').value||'20:30';S.days=[...document.querySelectorAll('#cD input:checked')].map(i=>+i.value);S.slots=readSlots();save()});
+
+/* ---- 自動でシフトを組む ---- */
+const WDK=d=>String(d.getDay());
+const slotsOf=()=>Array.isArray(S.slots)&&S.slots.length?S.slots:[{start:S.open||'10:30',end:'15:30',need:2},{start:'15:30',end:S.close||'20:30',need:2}];
+/* 入れる曜日・時間：未設定の人は、営業日すべて開店〜閉店で入れる扱い */
+function availOf(e,d){if(!e.avail)return S.days.includes(d.getDay())?{from:S.open||'00:00',to:S.close||'23:59'}:null;return e.avail[WDK(d)]||null}
+function canWork(e,d,start,end){const a=availOf(e,d);if(!a)return false;if((S.offs||{})[ds(d)]&&S.offs[ds(d)].includes(e.id))return false;return a.from<=start&&end<=a.to}
+function renderAv(e){
+  $('#fAv').innerHTML=S.days.slice().sort((a,b)=>((a+6)%7)-((b+6)%7)).map(w=>{const a=e&&e.avail?e.avail[String(w)]:(e?{from:S.open,to:S.close}:{from:S.open,to:S.close});const on=e&&e.avail?!!a:true;
+    return`<div class="avr" data-w="${w}"><label class="chk"><input type="checkbox" ${on?'checked':''}>${WD[w]}曜</label><input type="time" value="${esc((a&&a.from)||S.open)}" aria-label="${WD[w]}曜の入れる始まり"><input type="time" value="${esc((a&&a.to)||S.close)}" aria-label="${WD[w]}曜の入れる終わり"></div>`}).join('')||'<p class="cnt">設定で営業日を選んでください</p>';
+}
+function readAv(){const o={};for(const r of document.querySelectorAll('#fAv .avr')){const i=r.querySelectorAll('input');if(i[0].checked)o[r.dataset.w]={from:i[1].value||S.open,to:i[2].value||S.close}}return o}
+function renderSlots(){$('#cSl').innerHTML=slotsOf().map(s=>`<div class="slr"><input type="time" value="${esc(s.start)}" aria-label="枠の始まり"><input type="time" value="${esc(s.end)}" aria-label="枠の終わり"><input type="number" min="1" inputmode="numeric" value="${s.need}" aria-label="人数"><button type="button" class="slx" aria-label="この枠を消す">×</button></div>`).join('')}
+function readSlots(){return[...document.querySelectorAll('#cSl .slr')].map(r=>{const i=r.querySelectorAll('input');return{start:i[0].value,end:i[1].value,need:Math.max(1,+i[2].value||1)}}).filter(s=>s.start&&s.end)}
+$('#cSl').addEventListener('click',ev=>{const b=ev.target.closest('.slx');if(b)b.parentElement.remove()});
+$('#cSlAdd').onclick=()=>{$('#cSl').insertAdjacentHTML('beforeend',`<div class="slr"><input type="time" value="${esc(S.open)}"><input type="time" value="${esc(S.close)}"><input type="number" min="1" value="1"><button type="button" class="slx" aria-label="この枠を消す">×</button></div>`)};
+
+let am=null,plan=null;
+function renderAuto(){
+  if(!am)am=[...sm];
+  $('#aT').textContent=am[0]+'年'+am[1]+'月';
+  S.offs=S.offs||{};
+  $('#aOff').innerHTML=bizDays(am).map(d=>{const k=ds(d),off=S.offs[k]||[];
+    return`<div class="day"><div class="dh"><b class="n">${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）</b><span class="cnt">${off.length?'休み'+off.length+'人':''}</span></div>
+    <div class="chips">${SE().map(e=>`<button class="chip ${off.includes(e.id)?'off':''}" data-d="${k}" data-e="${esc(e.id)}">${esc(e.name)}</button>`).join('')}</div></div>`}).join('')||'<p class="empty">営業日がありません</p>';
+  renderPlan();
+}
+$('#aOff').addEventListener('click',ev=>{const b=ev.target.closest('.chip');if(!b)return;S.offs=S.offs||{};const l=S.offs[b.dataset.d]||(S.offs[b.dataset.d]=[]);const i=l.indexOf(b.dataset.e);if(i<0)l.push(b.dataset.e);else l.splice(i,1);if(!l.length)delete S.offs[b.dataset.d];plan=null;save()});
+function makePlan(){
+  const days=bizDays(am),keep=$('#aKeep').checked,pre=am[0]+'-'+pad(am[1])+'-';
+  const cnt={};for(const e of S.emps)cnt[e.id]=0;
+  for(const x of S.shifts)if(x.date.startsWith(pre)&&cnt[x.emp]!=null)cnt[x.emp]+=1;
+  const out=[];
+  for(const d of days){
+    const k=ds(d),has=S.shifts.some(x=>x.date===k);
+    if(has&&keep){out.push({date:k,skip:true});continue}
+    const today=[],rows=[];
+    for(const sl of slotsOf()){
+      const pool=S.emps.filter(e=>canWork(e,d,sl.start,sl.end)&&!today.some(t=>t.emp===e.id&&t.start<sl.end&&sl.start<t.end));
+      const score=e=>{const w=e.want||0;const over=w&&cnt[e.id]>=w?10:0;return over+(w?cnt[e.id]/w:cnt[e.id]/4)+Math.random()*0.35};
+      const pick=pool.map(e=>({e,s:score(e)})).sort((a,b)=>a.s-b.s).slice(0,sl.need).map(o=>o.e);
+      pick.sort((a,b)=>kanaOf(a).localeCompare(kanaOf(b),'ja'));
+      for(const e of pick){today.push({emp:e.id,start:sl.start,end:sl.end});cnt[e.id]+=1}
+      rows.push({sl,pick,short:sl.need-pick.length});
+    }
+    out.push({date:k,rows,shifts:today});
+  }
+  return out;
+}
+function renderPlan(){
+  $('#aOk').hidden=$('#aAgain').hidden=!plan;
+  if(!plan){$('#aRes').innerHTML='';return}
+  $('#aRes').innerHTML='<h3 class="astep">③ シフト案（決定するまで保存されません）</h3>'+plan.map(p=>{const d=pd(p.date);
+    return`<div class="day"><div class="dh"><b class="n">${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）</b><span class="cnt">${p.skip?'そのまま':''}</span></div>
+    ${p.skip?'<p class="empty">すでにシフトがあるので変えません</p>':p.rows.map(r=>`<div class="prow2"><b>${r.pick.map(e=>esc(e.name)).join('、')||'<span class="warn">だれもいません</span>'}${r.short>0&&r.pick.length?`<span class="warn">（あと${r.short}人）</span>`:''}</b><span class="n">${tShort(r.sl.start)}〜${tShort(r.sl.end)}</span></div>`).join('')}</div>`}).join('');
+}
+$('#aGen').onclick=$('#aAgain').onclick=()=>{if(!S.emps.length){go('staff');return}plan=makePlan();renderPlan();$('#aRes').scrollIntoView({behavior:'smooth',block:'start'})};
+$('#aOk').onclick=()=>{
+  if(!plan)return;let n=0;
+  for(const p of plan){if(p.skip)continue;
+    S.shifts=S.shifts.filter(x=>x.date!==p.date);
+    for(const s of mergeSh(p.shifts.map(x=>({...x,date:p.date,brk:0}))))  {S.shifts.push({id:uid(),emp:s.emp,date:p.date,start:s.start,end:s.end,brk:0});n++}}
+  plan=null;sm=[...am];save();go('shift');st('シフトを'+n+'件入れました');
+};
+$('#aBack').onclick=()=>{plan=null;go('shift')};
+$('#goAuto').onclick=()=>{am=[...sm];plan=null;go('auto')};
+$('#aPrev').onclick=()=>{let[y,m]=am;m--;if(m<1){m=12;y--}am=[y,m];plan=null;renderAuto()};
+$('#aNext').onclick=()=>{let[y,m]=am;m++;if(m>12){m=1;y++}am=[y,m];plan=null;renderAuto()};
+
+/* 代わりに入れる人（シフトを直す画面） */
+function renderSub(){
+  const box=$('#dSub');if(!box)return;
+  const date=$('#dD').value,st0=$('#dS').value,en0=$('#dEn').value;if(!date||!st0||!en0){box.innerHTML='';return}
+  const d=pd(date),cur=$('#dE').value;
+  const busy=new Set(S.shifts.filter(x=>x.date===date&&x!==editing&&x.start<en0&&st0<x.end).map(x=>x.emp));
+  const l=SE().filter(e=>e.id!==cur&&!busy.has(e.id)&&canWork(e,d,st0,en0));
+  box.innerHTML=`<label>この時間に入れる人</label><div class="chips" style="padding:4px 0 0">${l.length?l.map(e=>`<button type="button" class="chip" data-sub="${esc(e.id)}">${esc(e.name)}</button>`).join(''):'<span class="cnt">いません</span>'}</div>`;
+}
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-sub]');if(!b)return;$('#dE').value=b.dataset.sub;renderSub()});
+for(const id of ['#dE','#dD','#dS','#dEn'])$(id).addEventListener('change',renderSub);
 
 /* ---- LINE取込 ---- */
 let parsed=[];
