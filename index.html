@@ -89,7 +89,18 @@ main{max-width:1100px;margin:0 auto;padding:20px max(4vw,16px) 60px}
 <section id="v-shift" hidden>
   <div class="mnav"><button id="prev" aria-label="前の月">‹</button><h2 id="wkT" class="n"></h2><button id="next" aria-label="次の月">›</button></div>
   <button id="thisW" class="back" hidden>今月に戻る</button>
-  <button id="goAuto" class="pri" style="width:100%;margin:4px 0 10px">自動でシフトを組む</button>
+  <div id="costSum"></div>
+  <style>
+  #costSum{background:var(--em);color:#fff;border-radius:14px;padding:12px 16px;margin:4px 0 12px}
+  #costSum span{font-size:15px;font-weight:700;opacity:.9}#costSum b{display:block;font-size:clamp(30px,8vw,42px);line-height:1.15}
+  #costSum small{font-size:15px;opacity:.9}
+  .wish{padding:8px 16px 12px;border-top:1px dashed var(--line)}
+  .wish>span{font-size:14px;color:var(--sub);font-weight:700}
+  .wish .chips{padding:6px 0 0}
+  .chip.wx{color:var(--sub);background:var(--card)}
+  .chip.wn{color:var(--sub);border-style:dashed}
+  </style>
+  <button id="goAuto" class="ghost" style="width:100%;margin:0 0 10px;min-height:44px;font-size:15px">自動でシフト案を作る</button>
   <div class="wk" id="wk"></div>
   <div class="bar" style="margin-top:16px"><button id="cpW" class="pri">この月のシフトをLINE用にコピー</button><span id="cpMsg" class="cnt"></span></div>
 </section>
@@ -250,6 +261,7 @@ dialog h3{margin:0 0 12px}
   <div style="margin-bottom:10px"><label for="dE">スタッフ</label><select id="dE"></select></div>
   <div class="g2"><div><label for="dD">日付</label><input id="dD" type="date" required></div><div><label for="dB">休憩（何分）</label><input id="dB" type="number" min="0" value="0"></div></div>
   <div class="g2"><div><label for="dS">始まり</label><input id="dS" type="time" required></div><div><label for="dEn">終わり</label><input id="dEn" type="time" required></div></div>
+  <div id="dCost" class="cnt n" style="font-weight:700;color:var(--emd)"></div>
   <div id="dSub" style="margin-top:6px"></div>
   <div class="bar" style="margin:14px 0 0"><button type="button" id="dDel" class="ghost" style="margin-right:auto">削除</button><button type="button" id="dX" class="ghost">閉じる</button><button id="dOk" class="pri">保存</button></div>
 </form></dialog>
@@ -362,19 +374,27 @@ function timeline(list){
     <div class="tlt n"><span>${fmt(from)}</span><span>${fmt(to)}</span></div>
     ${low.length?`<div class="tlw">人が少ない：${low.map(r=>`${fmt(r.s)}〜${fmt(r.e)}（${r.c}人）`).join('、')}</div>`:''}</div>`;
 }
+function dayCost(k){let t=0;
+  for(const e of S.emps){const l=S.shifts.filter(x=>x.date===k&&x.emp===e.id);if(!l.length)continue;let w=0,n=0;for(const x of l){const c=calc(x);w+=c.work;n+=c.night}
+    const ot=Math.max(0,w-480);t+=R(e.wage*w/60)+R(e.wage*S.nightRate/100*n/60)+R(e.wage*S.otRate/100*ot/60)+(e.trans||0)}
+  return t}
+function wishLabel(w){if(w==='off')return'×休み';if(!w)return'希望なし';if(w.from<=S.open&&S.close<=w.to)return'終日OK';return`${tShort(w.from)}〜${tShort(w.to)}`}
 function renderWeek(){
   const days=bizDays(sm),now=new Date();
   $('#wkT').textContent=sm[0]+'年'+sm[1]+'月';
   $('#thisW').hidden=sm[0]===now.getFullYear()&&sm[1]===now.getMonth()+1;
   if(!days.length){$('#wk').innerHTML='<p class="empty">営業日が設定されていません（設定 → 営業日）</p>';return}
   const today=ds(now);
+  {const rows=payroll(sm[0],sm[1]),sum=k=>rows.reduce((a,r)=>a+r[k],0);
+   $('#costSum').innerHTML=`<span>${sm[1]}月の人件費（このシフト表で計算）</span><b class="n">${yen(sum('total'))}</b><small class="n">働く時間 ${hm(sum('work'))}・のべ${sum('days')}人</small>`}
   $('#wk').innerHTML=days.map(d=>{
     const k=ds(d),list=S.shifts.filter(x=>x.date===k).sort(byName);
     const pv=new Date(d);pv.setDate(pv.getDate()-7);const pk=ds(pv),pn=S.shifts.filter(x=>x.date===pk).length;
     return`<div class="day ${k===today?'today':''} ${d.getDay()==6?'sat':d.getDay()==0?'sun':''}">
-      <div class="dh"><b class="n">${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）</b><span class="cnt">${list.length?list.length+'人':''}</span><button class="add" data-add="${k}" aria-label="追加">＋</button></div>
+      <div class="dh"><b class="n">${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）</b><span class="cnt n">${list.length?list.length+'人・'+yen(dayCost(k)):''}</span><button class="add" data-add="${k}" aria-label="追加">＋</button></div>
       ${list.length?list.map(x=>{const e=empOf(x.emp);return`<button class="row" data-id="${esc(x.id)}"><i style="background:${colOf(x.emp)}"></i><b>${esc(e?e.name:'（削除済み）')}</b><span class="n">${esc(tShort(x.start))}〜${esc(tShort(x.end))}</span></button>`}).join(''):'<p class="empty">シフトなし</p>'}
-      ${timeline(list)}${!list.length&&pn?`<button class="ghost copyPrev" data-copy="${k}" data-from="${pk}">前の週（${pv.getMonth()+1}/${pv.getDate()}）と同じにする</button>`:''}
+      ${timeline(list)}${(()=>{const rest=SE().filter(e=>!list.some(x=>x.emp===e.id));if(!rest.length)return'';
+        return`<div class="wish"><span>希望（押すとシフトに入れます）</span><div class="chips">${rest.map(e=>{const w=wishOf(e,d);return`<button class="chip ${w==='off'?'wx':!w?'wn':''}" data-wadd="${k}" data-e="${esc(e.id)}">${esc(e.name)}<small class="n">${esc(wishLabel(w))}</small></button>`}).join('')}</div></div>`})()}${!list.length&&pn?`<button class="ghost copyPrev" data-copy="${k}" data-from="${pk}">前の週（${pv.getMonth()+1}/${pv.getDate()}）と同じにする</button>`:''}
     </div>`}).join('');
 }
 function renderPay(){
@@ -414,8 +434,12 @@ function openDlg(sh,date){
   $('#dE').innerHTML=SE().map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('');
   $('#dT').textContent=sh?'シフトを直す':'シフトを追加';$('#dDel').textContent='このシフトを消す';delete $('#dDel').dataset.sure;$('#dDel').hidden=!sh;
   $('#dE').value=sh?sh.emp:S.emps[0].id;$('#dD').value=sh?sh.date:date;$('#dS').value=sh?sh.start:'10:00';$('#dEn').value=sh?sh.end:'17:00';$('#dB').value=sh?sh.brk:0;
-  $('#dlg').showModal();renderSub();
+  $('#dlg').showModal();renderSub();dCost();
 }
+function dCost(){const e=empOf($('#dE').value);if(!e||!$('#dS').value||!$('#dEn').value){$('#dCost').textContent='';return}
+  const c=calc({start:$('#dS').value,end:$('#dEn').value,brk:+$('#dB').value||0});const ot=Math.max(0,c.work-480);
+  const v=R(e.wage*c.work/60)+R(e.wage*S.nightRate/100*c.night/60)+R(e.wage*S.otRate/100*ot/60)+(e.trans||0);
+  $('#dCost').textContent=`このシフトの人件費 約${yen(v)}（${hm(c.work)}）`}
 function personShift(id){const[y,m]=ym,pre=y+'-'+pad(m)+'-',e=empOf(id);
   const l=S.shifts.filter(x=>x.emp===id&&x.date.startsWith(pre)).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
   return`【${e.name}さん ${m}月のシフト】\n`+(l.length?l.map(x=>{const d=pd(x.date);return`${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]}) ${tShort(x.start)}〜${tShort(x.end)}`}).join('\n'):'なし')}
@@ -424,6 +448,9 @@ function personPay(id){const[y,m]=ym,r=payroll(y,m).find(r=>r.E.id===id);if(!r)r
 $('#payT').addEventListener('click',ev=>{const b=ev.target.closest('[data-ps],[data-pm]');if(!b)return;const msg=b.parentElement.querySelector('span');
   copy(b.dataset.ps?personShift(b.dataset.ps):personPay(b.dataset.pm),msg)});
 $('#wk').addEventListener('click',ev=>{
+  const wa=ev.target.closest('[data-wadd]');
+  if(wa){const e=empOf(wa.dataset.e),w=wishOf(e,pd(wa.dataset.wadd));openDlg(null,wa.dataset.wadd);$('#dE').value=e.id;
+    const sl=slotsOf();$('#dS').value=w&&w.from?w.from:S.open;$('#dEn').value=w&&w.to?w.to:S.close;renderSub();dCost();return}
   const c=ev.target.closest('[data-copy]');
   if(c){const from=c.dataset.from,to=c.dataset.copy;for(const x of S.shifts.filter(x=>x.date===from))S.shifts.push({...x,id:uid(),date:to});save();return}
   const p=ev.target.closest('[data-id]'),a=ev.target.closest('[data-add]');
@@ -559,7 +586,7 @@ function renderSub(){
   box.innerHTML=`<label>この時間に入れる人</label><div class="chips" style="padding:4px 0 0">${l.length?l.map(e=>`<button type="button" class="chip" data-sub="${esc(e.id)}">${esc(e.name)}</button>`).join(''):'<span class="cnt">いません</span>'}</div>`;
 }
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-sub]');if(!b)return;$('#dE').value=b.dataset.sub;renderSub()});
-for(const id of ['#dE','#dD','#dS','#dEn'])$(id).addEventListener('change',renderSub);
+for(const id of ['#dE','#dD','#dS','#dEn','#dB'])$(id).addEventListener('change',()=>{renderSub();dCost()});
 
 /* ---- LINE取込 ---- */
 let parsed=[];
