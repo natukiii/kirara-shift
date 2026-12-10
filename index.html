@@ -109,6 +109,10 @@ textarea{min-height:220px;resize:vertical}
 .chips{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px 14px}
 .chip{min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);font-weight:700;font-size:16px}
 .chip.off{background:#d63b5a;border-color:#d63b5a;color:#fff;text-decoration:line-through}
+.chip small{font-weight:500;margin-left:4px}
+.inb{border:1.5px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden}
+.inb pre{margin:0;padding:10px 16px;font:inherit;font-size:15px;white-space:pre-wrap;max-height:9.5em;overflow:hidden}
+.inb .bar{padding:0 16px 12px;margin:0}.inb .bar button{min-height:44px;font-size:15px}
 .chip.pick{background:var(--em);border-color:var(--em);color:#fff}
 .astep{font-size:19px;margin:18px 0 8px}
 .prow2{display:flex;justify-content:space-between;gap:10px;padding:10px 16px;border-top:1px solid var(--line)}
@@ -123,7 +127,7 @@ textarea{min-height:220px;resize:vertical}
 </style>
 <section id="v-auto" hidden>
   <div class="mnav"><button id="aPrev" aria-label="前の月">‹</button><h2 id="aT" class="n"></h2><button id="aNext" aria-label="次の月">›</button></div>
-  <h3 class="astep">① 休みの人を押す（×になります）</h3>
+  <h3 class="astep">① 休みの人を確かめる（押すと×の切り替え。時間は希望の入れる時間）</h3>
   <div id="aOff"></div>
   <h3 class="astep">② シフト案を作る</h3>
   <label class="chk"><input type="checkbox" id="aKeep" checked>シフトが入っている日はそのままにする</label>
@@ -134,20 +138,23 @@ textarea{min-height:220px;resize:vertical}
 </section>
 
 <section id="v-line" hidden>
-  
+  <div id="inbox" hidden>
+    <h3 class="astep" style="margin-top:0">LINEから届いたメッセージ</h3>
+    <div id="inList"></div>
+  </div>
   <div class="two">
     <div>
       <label for="lt">LINEの文章を貼り付け</label>
       <textarea id="lt" placeholder="12/7(月)
 10:30-15:30 秋山、りお
 15:30-20:30 秋山、ももか"></textarea>
-      <div class="bar" style="margin-top:10px"><button id="parse" class="pri">読み取る</button><button id="parseAI" class="ghost" hidden>うまく読めないとき（AI）</button><span id="pMsg" class="cnt"></span></div>
+      <div class="bar" style="margin-top:10px"><button id="parseW" class="pri">希望として読み取る</button><button id="parse" class="ghost">決まったシフトとして読み取る</button><button id="parseAI" class="ghost" hidden>うまく読めないとき（AI）</button><span id="pMsg" class="cnt"></span></div>
       
     </div>
     <div>
       <label>読み取り結果</label>
       <div id="prev2"><p class="empty">まだありません</p></div>
-      <div class="bar" style="margin-top:10px"><button id="imp" class="pri" hidden>チェックしたシフトを追加</button></div>
+      <div class="bar" style="margin-top:10px"><button id="imp" class="pri" hidden>チェックしたシフトを追加</button><button id="wSave" class="pri" hidden>チェックした希望を保存</button><button id="wGo" class="ghost" hidden>自動でシフトを組む</button></div>
     </div>
   </div>
 </section>
@@ -272,7 +279,7 @@ if(window.API_URL&&!(window.google&&google.script)){
   const call=(ok,ng,fn,args)=>fetch(window.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args})})
     .then(r=>r.text()).then(t=>{let r;try{r=JSON.parse(t)}catch(_){const m=t.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();throw new Error('応答がJSONではありません：'+m.slice(0,160))}if(r&&r.error)throw new Error(r.error);ok&&ok(r)}).catch(e=>ng&&ng(e));
   const runner=()=>{let ok,ng;const o={withSuccessHandler(f){ok=f;return o},withFailureHandler(f){ng=f;return o},
-    getData(...a){call(ok,ng,'getData',a)},saveData(...a){call(ok,ng,'saveData',a)}};return o};
+    getData(...a){call(ok,ng,'getData',a)},saveData(...a){call(ok,ng,'saveData',a)},inbox(...a){call(ok,ng,'inbox',a)},inboxDone(...a){call(ok,ng,'inboxDone',a)}};return o};
   window.google={script:{get run(){return runner()}}};
 }
 const gs=()=>window.google&&google.script&&google.script.run;
@@ -298,7 +305,7 @@ function load(){
   google.script.run.withSuccessHandler(r=>{
     if(r&&r.needPin){askPin();return}
     $('#pinDlg').open&&$('#pinDlg').close();
-    if(r&&r.data&&r.ver){S=r.data;ver=r.ver;norm();cache();render();st('保存しました')}
+    if(r&&r.data&&r.ver){S=r.data;ver=r.ver;norm();cache();render();st('保存しました');loadInbox()}
     else if(r&&r.data){ver='';S=r.data;norm();save()}   /* 初回：最初のデータをシートに書き込む */
   }).withFailureHandler(e=>st('読み込めませんでした：'+((e&&e.message)||e))).getData(pin);
 }
@@ -476,7 +483,8 @@ const WDK=d=>String(d.getDay());
 const slotsOf=()=>Array.isArray(S.slots)&&S.slots.length?S.slots:[{start:S.open||'10:30',end:'15:30',need:2},{start:'15:30',end:S.close||'20:30',need:2}];
 /* 入れる曜日・時間：未設定の人は、営業日すべて開店〜閉店で入れる扱い */
 function availOf(e,d){if(!e.avail)return S.days.includes(d.getDay())?{from:S.open||'00:00',to:S.close||'23:59'}:null;return e.avail[WDK(d)]||null}
-function canWork(e,d,start,end){const a=availOf(e,d);if(!a)return false;if((S.offs||{})[ds(d)]&&S.offs[ds(d)].includes(e.id))return false;return a.from<=start&&end<=a.to}
+function wishOf(e,d){const w=(S.wish||{})[ds(d)];return w?w[e.id]:undefined}
+function canWork(e,d,start,end){const w=wishOf(e,d);if(w==='off')return false;const a=w&&w.from?w:availOf(e,d);if(!a)return false;if((S.offs||{})[ds(d)]&&S.offs[ds(d)].includes(e.id))return false;return a.from<=start&&end<=a.to}
 function renderAv(e){
   $('#fAv').innerHTML=S.days.slice().sort((a,b)=>((a+6)%7)-((b+6)%7)).map(w=>{const a=e&&e.avail?e.avail[String(w)]:(e?{from:S.open,to:S.close}:{from:S.open,to:S.close});const on=e&&e.avail?!!a:true;
     return`<div class="avr" data-w="${w}"><label class="chk"><input type="checkbox" ${on?'checked':''}>${WD[w]}曜</label><input type="time" value="${esc((a&&a.from)||S.open)}" aria-label="${WD[w]}曜の入れる始まり"><input type="time" value="${esc((a&&a.to)||S.close)}" aria-label="${WD[w]}曜の入れる終わり"></div>`}).join('')||'<p class="cnt">設定で営業日を選んでください</p>';
@@ -494,10 +502,12 @@ function renderAuto(){
   S.offs=S.offs||{};
   $('#aOff').innerHTML=bizDays(am).map(d=>{const k=ds(d),off=S.offs[k]||[];
     return`<div class="day"><div class="dh"><b class="n">${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）</b><span class="cnt">${off.length?'休み'+off.length+'人':''}</span></div>
-    <div class="chips">${SE().map(e=>`<button class="chip ${off.includes(e.id)?'off':''}" data-d="${k}" data-e="${esc(e.id)}">${esc(e.name)}</button>`).join('')}</div></div>`}).join('')||'<p class="empty">営業日がありません</p>';
+    <div class="chips">${SE().map(e=>{const w=wishOf(e,d),isOff=off.includes(e.id)||w==='off',part=w&&w.from&&!(w.from<=S.open&&S.close<=w.to)?`${tShort(w.from)}〜${tShort(w.to)}`:'';
+      return`<button class="chip ${isOff?'off':''}" data-d="${k}" data-e="${esc(e.id)}">${esc(e.name)}${part?`<small class="n">${part}</small>`:''}</button>`}).join('')}</div></div>`}).join('')||'<p class="empty">営業日がありません</p>';
   renderPlan();
 }
-$('#aOff').addEventListener('click',ev=>{const b=ev.target.closest('.chip');if(!b)return;S.offs=S.offs||{};const l=S.offs[b.dataset.d]||(S.offs[b.dataset.d]=[]);const i=l.indexOf(b.dataset.e);if(i<0)l.push(b.dataset.e);else l.splice(i,1);if(!l.length)delete S.offs[b.dataset.d];plan=null;save()});
+$('#aOff').addEventListener('click',ev=>{const b=ev.target.closest('.chip');if(!b)return;S.offs=S.offs||{};
+  const ww=(S.wish||{})[b.dataset.d];if(ww&&ww[b.dataset.e]==='off'){delete ww[b.dataset.e];plan=null;save();return}const l=S.offs[b.dataset.d]||(S.offs[b.dataset.d]=[]);const i=l.indexOf(b.dataset.e);if(i<0)l.push(b.dataset.e);else l.splice(i,1);if(!l.length)delete S.offs[b.dataset.d];plan=null;save()});
 function makePlan(){
   const days=bizDays(am),keep=$('#aKeep').checked,pre=am[0]+'-'+pad(am[1])+'-';
   const cnt={};for(const e of S.emps)cnt[e.id]=0;
@@ -610,13 +620,76 @@ function mergeSh(list){
   return res.sort((x,y)=>x.date.localeCompare(y.date)||kanaOf(empOf(x.emp)||{name:'ん'}).localeCompare(kanaOf(empOf(y.emp)||{name:'ん'}),'ja')||mm(x.start)-mm(y.start));
 }
 function cover(b,a){const m=t=>{const[x,y]=t.split(':').map(Number);return x*60+y};let bs=m(b.start),be=m(b.end),as=m(a.start),ae=m(a.end);if(be<=bs)be+=1440;if(ae<=as)ae+=1440;return bs<=as&&ae<=be}
+/* ---- 希望の読み取り（例：【12月〈秋山香苗〉シフト】12月7日(月曜日) -17:00 / 終日 / 休み） ---- */
+function parseWish(text){
+  const out=[];let emp=null,date=null;const mk=(m,d)=>yearFor(m)+'-'+pad(m)+'-'+pad(d);
+  const val=(s,src)=>{if(!date)return false;s=s.replace(/\s/g,'');if(!s)return false;let r=null;
+    if(/休み|×|✕|不可|NG|無理/.test(s))r='off';
+    else if(/終日|通し|○|〇|OK|オーラス|全日|いつでも/i.test(s))r={from:S.open,to:S.close};
+    else{let m=s.match(/^(\d{1,2})?(?::|時)?(\d{2})?分?(?:-|から|以降)(\d{1,2})?(?::|時)?(\d{2})?/),u=s.match(/^(\d{1,2})(?::|時)?(\d{2})?分?まで/);
+      if(u)r={from:S.open,to:pad(+u[1])+':'+(u[2]||'00')};
+      else{if(!m)return false;const f=m[1]!=null?pad(+m[1])+':'+(m[2]||'00'):S.open;
+      let to=S.close;if(m[3]!=null)to=pad(+m[3])+':'+(m[4]||'00');r={from:f,to}}}
+    if(!r)return false;out.push({emp:emp?emp.id:'',date,w:r,src:src.trim(),on:true});date=null;return true};
+  for(const raw of text.split(/\n/)){
+    let line=z2h(raw).trim();if(!line)continue;
+    const hd=line.match(/[〈<＜《【](.+?)[〉>＞》】]/g);
+    if(hd||/シフト/.test(line)&&!/\d{1,2}\s*[\/月]\s*\d{1,2}/.test(line)){const f=findEmps(line);if(f.length){emp=f[0];date=null;continue}}
+    /* "-17:00" のように行頭が - の書き方 */
+    if(/^-\s*\d/.test(line)){val(line,raw);continue}
+    const dm=line.match(/(\d{1,2})\s*[\/月]\s*(\d{1,2})\s*日?\s*(?:[\(（][^)）]*[\)）])?/);
+    if(dm){const m=+dm[1],d=+dm[2];if(m>=1&&m<=12&&d>=1&&d<=31){date=mk(m,d);const rest=line.slice(dm.index+dm[0].length).trim();
+      const f=findEmps(line.slice(0,dm.index));if(f.length)emp=f[0];
+      if(rest)val(rest,raw);continue}}
+    if(date&&val(line,raw))continue;
+    const f=findEmps(line);if(f.length===1&&line.length<=12){emp=f[0];date=null}
+  }
+  return out;
+}
+let wparsed=[];
+function renderWish(){
+  const opts=v=>'<option value="">← 名前を選んでください</option>'+SE().map(e=>`<option value="${esc(e.id)}" ${e.id===v?'selected':''}>${esc(e.name)}</option>`).join('');
+  $('#imp').hidden=true;$('#wSave').hidden=!wparsed.length;
+  if(!wparsed.length){$('#prev2').innerHTML='<p class="empty">希望を読み取れませんでした。日付（例：12月7日）と「終日」「休み」「-17:00」などが入っているか見てください。</p>';return}
+  $('#prev2').innerHTML=wparsed.map((p,i)=>`<div class="prow" data-i="${i}"><input type="checkbox" data-k="on" ${p.on?'checked':''} aria-label="保存する"><select data-k="emp">${opts(p.emp)}</select><input type="date" data-k="date" value="${esc(p.date)}">
+    ${p.w==='off'?`<div style="grid-area:s;font-weight:700;color:#d63b5a">休み</div><div style="grid-area:n"></div>`:`<input type="time" data-k="from" value="${esc(p.w.from)}" aria-label="入れる始まり"><input type="time" data-k="to" value="${esc(p.w.to)}" aria-label="入れる終わり">`}<div class="src">${esc(p.src)}</div></div>`).join('');
+  $('#wSave').textContent=`チェックした${wparsed.filter(p=>p.on).length}件の希望を保存`;
+}
+$('#parseW').onclick=()=>{parsed=[];wparsed=parseWish($('#lt').value);$('#wGo').hidden=true;$('#pMsg').textContent=wparsed.length?wparsed.length+'件の希望が見つかりました':'';renderWish()};
+$('#prev2').addEventListener('change',ev=>{if(!wparsed.length)return;const r=ev.target.closest('.prow'),k=ev.target.dataset.k;if(!r||!k)return;const p=wparsed[+r.dataset.i];
+  if(k==='on')p.on=ev.target.checked;else if(k==='from'||k==='to')p.w[k]=ev.target.value;else p[k]=ev.target.value;$('#wSave').textContent=`チェックした${wparsed.filter(p=>p.on).length}件の希望を保存`},true);
+$('#wSave').onclick=()=>{
+  S.wish=S.wish||{};let n=0;const miss=wparsed.filter(p=>p.on&&!p.emp).length;
+  for(const p of wparsed.filter(p=>p.on&&p.emp&&p.date)){(S.wish[p.date]=S.wish[p.date]||{})[p.emp]=p.w==='off'?'off':{from:p.w.from,to:p.w.to};n++}
+  wparsed=wparsed.filter(p=>p.on&&!p.emp);if(!wparsed.length)$('#lt').value='';
+  renderWish();if(!wparsed.length){$('#prev2').innerHTML='';$('#wSave').hidden=true}
+  $('#pMsg').textContent=n+'件の希望を保存しました'+(miss?`（名前を選んでいない${miss}件は残しています）`:'');$('#wGo').hidden=!n;saveDraft();save();
+};
+$('#wGo').onclick=()=>{const k=Object.keys(S.wish||{}).sort()[0];am=null;if(k){const d=pd(k),now=new Date();const target=Object.keys(S.wish).sort().find(x=>x>=ds(now))||k;const t=pd(target);sm=[t.getFullYear(),t.getMonth()+1]}am=[...sm];plan=null;go('auto')};
+
+/* ---- 公式LINEから届いたメッセージ ---- */
+let inboxItems=[];
+function loadInbox(){if(!gs()||!google.script.run.inbox)return;google.script.run.withSuccessHandler(r=>{if(!r||!Array.isArray(r.items))return;inboxItems=r.items;renderInbox()}).withFailureHandler(()=>{}).inbox(pin)}
+function renderInbox(){
+  $('#inbox').hidden=!inboxItems.length;
+  $('#inList').innerHTML=inboxItems.map(m=>`<div class="inb"><div class="dh"><b class="n" style="font-size:16px">${esc(m.time)}</b></div><pre>${esc(m.text)}</pre>
+    <div class="bar"><button class="pri" data-iw="${esc(m.id)}">希望として読み取る</button><button class="ghost" data-is="${esc(m.id)}">シフトとして読み取る</button><button class="ghost" data-id2="${esc(m.id)}">済みにする</button></div></div>`).join('');
+}
+$('#inList').addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b)return;const id=b.dataset.iw||b.dataset.is||b.dataset.id2,m=inboxItems.find(x=>x.id===id);if(!m)return;
+  if(b.dataset.iw||b.dataset.is){$('#lt').value=m.text;(b.dataset.iw?$('#parseW'):$('#parse')).click();$('#lt').scrollIntoView({behavior:'smooth'})}
+  inboxItems=inboxItems.filter(x=>x.id!==id);renderInbox();
+  google.script.run.withSuccessHandler(()=>{}).withFailureHandler(()=>{}).inboxDone(id,pin);
+});
+
 function renderParsed(){
+  wparsed=[];$('#wSave').hidden=$('#wGo').hidden=true;
   if(!parsed.length){$('#prev2').innerHTML='<p class="empty">シフトを読み取れませんでした。日付と時間（例：12/8 10-17）が入っているか見てください。「うまく読めないとき（AI）」も試せます。</p>';$('#imp').hidden=true;return}
   const opts=v=>'<option value="">← 名前を選んでください</option>'+SE().map(e=>`<option value="${esc(e.id)}" ${e.id===v?'selected':''}>${esc(e.name)}</option>`).join('');
   $('#prev2').innerHTML=parsed.map((p,i)=>`<div class="prow" data-i="${i}"><input type="checkbox" data-k="on" ${p.on?'checked':''} aria-label="取り込む"><select data-k="emp">${opts(p.emp)}</select><input type="date" data-k="date" value="${esc(p.date)}"><input type="time" data-k="start" value="${esc(p.start)}" aria-label="始まり"><input type="time" data-k="end" value="${esc(p.end)}" aria-label="終わり"><div class="src">${esc(p.src)}</div></div>`).join('');
   $('#imp').hidden=false;$('#imp').textContent=`チェックした${parsed.filter(p=>p.on).length}件を追加`;
 }
-$('#prev2').addEventListener('change',ev=>{const r=ev.target.closest('.prow'),k=ev.target.dataset.k;if(!r||!k)return;parsed[+r.dataset.i][k]=k==='on'?ev.target.checked:ev.target.value;$('#imp').textContent=`チェックした${parsed.filter(p=>p.on).length}件を追加`});
+$('#prev2').addEventListener('change',ev=>{if(wparsed.length||!parsed.length)return;const r=ev.target.closest('.prow'),k=ev.target.dataset.k;if(!r||!k)return;parsed[+r.dataset.i][k]=k==='on'?ev.target.checked:ev.target.value;$('#imp').textContent=`チェックした${parsed.filter(p=>p.on).length}件を追加`});
 $('#parse').onclick=()=>{parsed=localParse($('#lt').value);$('#pMsg').textContent=parsed.length?parsed.length+'件見つかりました':'';renderParsed()};
 $('#parseAI').onclick=async()=>{
   const t=$('#lt').value.trim();if(!t)return;$('#pMsg').textContent='AIが読み取り中…';

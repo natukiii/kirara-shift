@@ -15,9 +15,15 @@ function doPost(e) {
   let res;
   try {
     const req = JSON.parse(e.postData.contents);
+    if (Array.isArray(req.events)) {   // 公式LINE（Messaging API）からの通知
+      lineWebhook_(req.events);
+      return ContentService.createTextOutput('OK');
+    }
     const args = req.args || [];
     if (req.fn === 'getData') res = getData(args[0]);
     else if (req.fn === 'saveData') res = saveData(args[0], args[1], args[2]);
+    else if (req.fn === 'inbox') res = inbox(args[0]);
+    else if (req.fn === 'inboxDone') res = inboxDone(args[0], args[1]);
     else if (req.fn === 'ui') {   // 画面本体（ドライブの「季らら_公開画面.html」の最新）
       const f = latest_('季らら_公開画面.html');
       return ContentService.createTextOutput(f ? f.getBlob().getDataAsString('UTF-8') : '').setMimeType(ContentService.MimeType.TEXT);
@@ -91,6 +97,38 @@ function sheet_(name, header) {
 const STAFF_H = ['ID', '名前', 'ふりがな', '時給', '交通費（1日）', 'LINEでの呼び名', 'その他'];
 const SHIFT_H = ['ID', '日付', 'スタッフID', '名前', '始まり', '終わり', '休憩（分）', 'その他'];
 const CONF_H = ['項目', '値'];
+const INBOX_H = ['ID', '受信日時', 'トークの種類', '送信元ID', '本文', '済'];
+
+/** 公式LINEのグループで受け取ったメッセージのうち、シフトの話らしいものだけを保存する */
+function lineWebhook_(events) {
+  const sh = sheet_('LINE受信', INBOX_H);
+  events.forEach(ev => {
+    if (ev.type !== 'message' || !ev.message || ev.message.type !== 'text') return;
+    const t = String(ev.message.text || '');
+    if (!/シフト|希望|\d{1,2}\s*[\/月]\s*\d{1,2}/.test(t)) return;   // 雑談は保存しない
+    const src = ev.source || {};
+    const time = Utilities.formatDate(new Date(ev.timestamp || Date.now()), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm');
+    sh.appendRow([String(ev.message.id || Date.now()), time, src.type || '', src.groupId || src.userId || '', t, '']);
+  });
+}
+
+/** 画面から呼ばれる：まだ済みにしていないLINEのメッセージ（新しい順・最大20件） */
+function inbox(pin) {
+  if (!okPin_(pin)) return { needPin: true };
+  const rows = rows_(sheet_('LINE受信', INBOX_H)).filter(r => r[0] && !r[5]);
+  return { items: rows.reverse().slice(0, 20).map(r => ({ id: r[0], time: r[1], text: r[4] })) };
+}
+
+/** 画面から呼ばれる：メッセージを済みにする */
+function inboxDone(id, pin) {
+  if (!okPin_(pin)) return { needPin: true };
+  const sh = sheet_('LINE受信', INBOX_H);
+  const n = sh.getLastRow();
+  if (n < 2) return { ok: true };
+  const ids = sh.getRange(2, 1, n - 1, 1).getDisplayValues();
+  for (let i = 0; i < ids.length; i++) if (ids[i][0] === String(id)) sh.getRange(i + 2, 6).setValue('済');
+  return { ok: true };
+}
 
 function rows_(sh) {
   const n = sh.getLastRow();
