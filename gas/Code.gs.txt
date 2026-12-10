@@ -114,14 +114,14 @@ function lineWebhook_(events) {
 
 /** 画面から呼ばれる：まだ済みにしていないLINEのメッセージ（新しい順・最大20件） */
 function inbox(pin) {
-  if (!okPin_(pin)) return { needPin: true };
+  if (!okPin_(pin)) return { needPin: true, locked: locked_() };
   const rows = rows_(sheet_('LINE受信', INBOX_H)).filter(r => r[0] && !r[5]);
   return { items: rows.reverse().slice(0, 20).map(r => ({ id: r[0], time: r[1], text: r[4] })) };
 }
 
 /** 画面から呼ばれる：メッセージを済みにする */
 function inboxDone(id, pin) {
-  if (!okPin_(pin)) return { needPin: true };
+  if (!okPin_(pin)) return { needPin: true, locked: locked_() };
   const sh = sheet_('LINE受信', INBOX_H);
   const n = sh.getLastRow();
   if (n < 2) return { ok: true };
@@ -144,11 +144,20 @@ function readConf_() {
   return c;
 }
 
-function okPin_(pin) { return String(pin || '') === String(PIN); }
+/** 暗証番号の確認。まちがいが1時間に10回を超えたら、1時間すべて断る（総当たり対策） */
+function okPin_(pin) {
+  const cache = CacheService.getScriptCache();
+  const fails = Number(cache.get('pinFails') || 0);
+  if (fails >= 10) return false;
+  if (String(pin || '') === String(PIN)) return true;
+  cache.put('pinFails', String(fails + 1), 3600);
+  return false;
+}
+function locked_() { return Number(CacheService.getScriptCache().get('pinFails') || 0) >= 10; }
 
 /** 画面から呼ばれる：全データを読む */
 function getData(pin) {
-  if (!okPin_(pin)) return { needPin: true };
+  if (!okPin_(pin)) return { needPin: true, locked: locked_() };
   return readAll_();
 }
 
@@ -183,7 +192,7 @@ function write_(sh, header, rows) {
 
 /** 画面から呼ばれる：全データを保存（ほかの端末が先に保存していたら、その内容を返す） */
 function saveData(json, baseVer, pin) {
-  if (!okPin_(pin)) return { needPin: true };
+  if (!okPin_(pin)) return { needPin: true, locked: locked_() };
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {

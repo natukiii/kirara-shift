@@ -157,8 +157,8 @@ textarea{min-height:220px;resize:vertical}
     <div>
       <label for="lt">LINEの文章を貼り付け</label>
       <textarea id="lt" placeholder="12/7(月)
-10:30-15:30 秋山、りお
-15:30-20:30 秋山、ももか"></textarea>
+10:30-15:30 Aさん、Bさん
+15:30-20:30 Aさん、Cさん"></textarea>
       <div class="bar" style="margin-top:10px"><button id="parseW" class="pri">希望として読み取る</button><button id="parse" class="ghost">決まったシフトとして読み取る</button><button id="parseAI" class="ghost" hidden>うまく読めないとき（AI）</button><span id="pMsg" class="cnt"></span></div>
       
     </div>
@@ -307,7 +307,7 @@ function pub(){
   saving=true;st('保存中…');
   google.script.run.withSuccessHandler(r=>{
     saving=false;
-    if(r&&r.needPin){askPin();return}
+    if(r&&r.needPin){askPin(r.locked);return}
     if(r&&r.conflict){S=r.data;ver=r.ver;norm();cache();render();st('ほかの端末の変更を読み込みました。もう一度入力してください');return}
     ver=r.ver;cache();st(again?'未保存':'保存しました');if(again){again=false;pub()}
   }).withFailureHandler(e=>{saving=false;st('保存できませんでした（電波を確認して「今すぐ保存」）');$('#saveNow').hidden=false}).saveData(JSON.stringify(S),ver,pin);
@@ -315,14 +315,14 @@ function pub(){
 function load(){
   if(!gs())return;
   google.script.run.withSuccessHandler(r=>{
-    if(r&&r.needPin){askPin();return}
+    if(r&&r.needPin){askPin(r.locked);return}
     $('#pinDlg').open&&$('#pinDlg').close();
     if(r&&r.data&&r.ver){S=r.data;ver=r.ver;norm();cache();render();st('保存しました');loadInbox()}
     else if(r&&r.data){ver='';S=r.data;norm();save()}   /* 初回：最初のデータをシートに書き込む */
   }).withFailureHandler(e=>st('読み込めませんでした：'+((e&&e.message)||e))).getData(pin);
 }
 let pin='';try{pin=localStorage.getItem('shiftpin')||''}catch(e){}
-function askPin(){st('暗証番号を入れてください');$('#pinErr').hidden=!pin;$('#pinIn').value='';if(!$('#pinDlg').open)$('#pinDlg').showModal();$('#pinIn').focus()}
+function askPin(locked){st('暗証番号を入れてください');$('#pinErr').hidden=!pin&&!locked;$('#pinErr').textContent=locked?'まちがいが続いたので、1時間ほど入れません':'番号がちがいます';$('#pinIn').value='';if(!$('#pinDlg').open)$('#pinDlg').showModal();$('#pinIn').focus()}
 $('#pinF').addEventListener('submit',ev=>{ev.preventDefault();pin=$('#pinIn').value.trim();try{localStorage.setItem('shiftpin',pin)}catch(e){}st('読み込み中…');load()});
 {
 }
@@ -647,7 +647,7 @@ function mergeSh(list){
   return res.sort((x,y)=>x.date.localeCompare(y.date)||kanaOf(empOf(x.emp)||{name:'ん'}).localeCompare(kanaOf(empOf(y.emp)||{name:'ん'}),'ja')||mm(x.start)-mm(y.start));
 }
 function cover(b,a){const m=t=>{const[x,y]=t.split(':').map(Number);return x*60+y};let bs=m(b.start),be=m(b.end),as=m(a.start),ae=m(a.end);if(be<=bs)be+=1440;if(ae<=as)ae+=1440;return bs<=as&&ae<=be}
-/* ---- 希望の読み取り（例：【12月〈秋山香苗〉シフト】12月7日(月曜日) -17:00 / 終日 / 休み） ---- */
+/* ---- 希望の読み取り（例：【12月〈Aさん〉シフト】12月7日(月曜日) -17:00 / 終日 / 休み） ---- */
 function parseWish(text){
   const out=[];let emp=null,date=null;const mk=(m,d)=>yearFor(m)+'-'+pad(m)+'-'+pad(d);
   const val=(s,src)=>{if(!date)return false;s=s.replace(/\s/g,'');if(!s)return false;let r=null;
