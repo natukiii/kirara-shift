@@ -211,7 +211,9 @@ td.r,th.r{text-align:right}tfoot td{font-weight:800;border-top:2px solid var(--i
   <form class="form" id="sf" style="margin-top:10px">
     <div><label for="fN">名前</label><input id="fN" required></div>
     <div><label for="fK">ふりがな</label><input id="fK" placeholder="例：あきやま かなえ"></div>
-    <div><label for="fW">時給（円）</label><input id="fW" type="number" inputmode="numeric" min="0" required></div>
+    <div><label for="fW">時給（円・はじめの時給）</label><input id="fW" type="number" inputmode="numeric" min="0" required></div>
+    <div style="grid-column:1/-1"><label>時給の変更（その日から新しい時給で計算）</label><div id="fWH"></div>
+      <div class="slr" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto"><input id="fWHd" type="date" aria-label="新しい時給を使い始める日"><input id="fWHw" type="number" inputmode="numeric" min="0" placeholder="新しい時給" aria-label="新しい時給"><button type="button" id="fWHa" class="ghost" style="padding:0 14px">追加</button></div></div>
     <div><label for="fT">交通費（1日・円）</label><input id="fT" type="number" inputmode="numeric" min="0" value="0"></div>
     <div><label for="fA">LINEでの呼び名</label><input id="fA" placeholder="例：しょう"></div>
     <div><label for="fWant">月の希望回数（0は指定なし）</label><input id="fWant" type="number" inputmode="numeric" min="0" value="0"></div>
@@ -338,15 +340,19 @@ function calc(sh){
   return{work,night:Math.min(night,work)};
 }
 const R=n=>Math[S.round||'floor'](n);
+/* 時給：変更履歴（wageHist: [{from:'YYYY-MM-DD',wage}]）があれば、その日に有効な時給を使う */
+function wageAt(e,date){let w=+e.wage||0;for(const h of (e.wageHist||[]).slice().sort((a,b)=>a.from.localeCompare(b.from)))if(h.from<=date)w=+h.wage||0;return w}
 function payroll(y,m){
   const pre=y+'-'+pad(m)+'-';
   return SE().map(E=>{
     const list=S.shifts.filter(x=>x.emp===E.id&&x.date.startsWith(pre));
-    const byDay={};let work=0,night=0;
-    for(const x of list){const c=calc(x);work+=c.work;night+=c.night;byDay[x.date]=(byDay[x.date]||0)+c.work}
-    const days=Object.keys(byDay).length;const ot=Object.values(byDay).reduce((a,w)=>a+Math.max(0,w-480),0);
-    const base=R(E.wage*work/60),nAdd=R(E.wage*S.nightRate/100*night/60),oAdd=R(E.wage*S.otRate/100*ot/60),tr=(E.trans||0)*days;
-    return{E,days,work,night,ot,base,nAdd,oAdd,tr,total:base+nAdd+oAdd+tr};
+    const byDay={};let work=0,night=0,b=0,n=0;
+    for(const x of list){const c=calc(x),w=wageAt(E,x.date);work+=c.work;night+=c.night;b+=w*c.work/60;n+=w*S.nightRate/100*c.night/60;byDay[x.date]=(byDay[x.date]||0)+c.work}
+    const days=Object.keys(byDay).length;let ot=0,o=0;
+    for(const[d,w]of Object.entries(byDay)){const t=Math.max(0,w-480);ot+=t;o+=wageAt(E,d)*S.otRate/100*t/60}
+    const wages=[...new Set(Object.keys(byDay).sort().map(d=>wageAt(E,d)))];
+    const base=R(b),nAdd=R(n),oAdd=R(o),tr=(E.trans||0)*days;
+    return{E,days,work,night,ot,base,nAdd,oAdd,tr,wages,total:base+nAdd+oAdd+tr};
   }).filter(r=>r.days>0);
 }
 
@@ -376,7 +382,7 @@ function timeline(list){
 }
 function dayCost(k){let t=0;
   for(const e of S.emps){const l=S.shifts.filter(x=>x.date===k&&x.emp===e.id);if(!l.length)continue;let w=0,n=0;for(const x of l){const c=calc(x);w+=c.work;n+=c.night}
-    const ot=Math.max(0,w-480);t+=R(e.wage*w/60)+R(e.wage*S.nightRate/100*n/60)+R(e.wage*S.otRate/100*ot/60)+(e.trans||0)}
+    const ot=Math.max(0,w-480),wg=wageAt(e,k);t+=R(wg*w/60)+R(wg*S.nightRate/100*n/60)+R(wg*S.otRate/100*ot/60)+(e.trans||0)}
   return t}
 function wishLabel(w){if(w==='off')return'×休み';if(!w)return'希望なし';if(w.from<=S.open&&S.close<=w.to)return'終日OK';return`${tShort(w.from)}〜${tShort(w.to)}`}
 function renderWeek(){
@@ -404,17 +410,17 @@ function renderPay(){
   if(!rows.length){$('#payT').innerHTML='<p class="empty">この月のシフトはまだありません</p>';return}
   const kv=(k,v)=>`<div><dt>${k}</dt><dd class="n">${v}</dd></div>`;
   $('#payT').innerHTML=rows.map(r=>`<div class="pc"><div class="ph"><i style="background:${colOf(r.E.id)}"></i><b>${esc(r.E.name)}</b><b class="n">${yen(r.total)}</b></div>
-    <dl>${kv('出勤',r.days+'日')}${kv('働いた時間',hm(r.work))}${kv('時給',yen(r.E.wage))}${kv('基本給',yen(r.base))}${r.night?kv('深夜 '+hm(r.night),yen(r.nAdd)):''}${r.ot?kv('残業 '+hm(r.ot),yen(r.oAdd)):''}${r.tr?kv('交通費',yen(r.tr)):''}</dl><div class="pcb"><button data-ps="${esc(r.E.id)}">シフトをコピー</button><button data-pm="${esc(r.E.id)}">明細をコピー</button><span></span></div></div>`).join('');
+    <dl>${kv('出勤',r.days+'日')}${kv('働いた時間',hm(r.work))}${kv('時給',r.wages.map(yen).join('→'))}${kv('基本給',yen(r.base))}${r.night?kv('深夜 '+hm(r.night),yen(r.nAdd)):''}${r.ot?kv('残業 '+hm(r.ot),yen(r.oAdd)):''}${r.tr?kv('交通費',yen(r.tr)):''}</dl><div class="pcb"><button data-ps="${esc(r.E.id)}">シフトをコピー</button><button data-pm="${esc(r.E.id)}">明細をコピー</button><span></span></div></div>`).join('');
   $('#payNote').textContent=`深夜割増${S.nightRate}%・残業割増${S.otRate}%（1日8時間超）で計算。控除前の目安です。`;
 }
 function renderStaff(){
-  $('#sl').innerHTML=S.emps.length?SE().map(e=>`<button class="srow" data-ed="${esc(e.id)}"><span class="dot" style="background:${colOf(e.id)}"></span><b>${esc(e.name)}</b><span class="n">${yen(e.wage)}</span></button>`).join(''):'<p class="empty">スタッフがいません</p>';
+  $('#sl').innerHTML=S.emps.length?SE().map(e=>`<button class="srow" data-ed="${esc(e.id)}"><span class="dot" style="background:${colOf(e.id)}"></span><b>${esc(e.name)}</b><span class="n">${yen(wageAt(e,ds(new Date())))}</span></button>`).join(''):'<p class="empty">スタッフがいません</p>';
 }
 function render(){
   $('#sname').textContent=S.store||'シフト・給与管理';document.title=S.store?S.store+' シフト':'シフト・給与管理';
   $('#samp').hidden=!S.sample;
   renderWeek();renderPay();renderStaff();
-  try{renderSlots();if(!edEmp)renderAv(null);if(view==='auto')renderAuto()}catch(e){}
+  try{renderSlots();if(!edEmp){renderAv(null);renderWH()}if(view==='auto')renderAuto()}catch(e){}
   $('#cD').innerHTML=[1,2,3,4,5,6,0].map(i=>`<label style="display:flex;gap:6px;align-items:center;min-height:44px;padding:0 12px;border:1.5px solid var(--line);border-radius:10px;color:var(--ink);font-size:16px"><input type="checkbox" value="${i}" ${S.days.includes(i)?'checked':''} style="width:20px;min-height:20px">${WD[i]}</label>`).join('');$('#cOp').value=S.open;$('#cMs').value=S.minStaff||2;$('#cCl').value=S.close;$('#cN').value=S.store||'';$('#cNr').value=S.nightRate;$('#cOr').value=S.otRate;$('#cR').value=S.round||'floor';
 }
 let view='shift';
@@ -438,7 +444,7 @@ function openDlg(sh,date){
 }
 function dCost(){const e=empOf($('#dE').value);if(!e||!$('#dS').value||!$('#dEn').value){$('#dCost').textContent='';return}
   const c=calc({start:$('#dS').value,end:$('#dEn').value,brk:+$('#dB').value||0});const ot=Math.max(0,c.work-480);
-  const v=R(e.wage*c.work/60)+R(e.wage*S.nightRate/100*c.night/60)+R(e.wage*S.otRate/100*ot/60)+(e.trans||0);
+  const wg=wageAt(e,$('#dD').value||ds(new Date()));const v=R(wg*c.work/60)+R(wg*S.nightRate/100*c.night/60)+R(wg*S.otRate/100*ot/60)+(e.trans||0);
   $('#dCost').textContent=`このシフトの人件費 約${yen(v)}（${hm(c.work)}）`}
 function personShift(id){const[y,m]=ym,pre=y+'-'+pad(m)+'-',e=empOf(id);
   const l=S.shifts.filter(x=>x.emp===id&&x.date.startsWith(pre)).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
@@ -485,23 +491,27 @@ $('#cpW').onclick=()=>{
   copy(out.trim(),$('#cpMsg'));
 };
 $('#cpP').onclick=()=>{const[y,m]=ym;copy(payroll(y,m).map(r=>`【${y}年${m}月 給与（目安）】\n${r.E.name}さん\n出勤 ${r.days}日／${hm(r.work)}\n基本給 ${yen(r.base)}\n割増 ${yen(r.nAdd+r.oAdd)}\n交通費 ${yen(r.tr)}\n支給額 ${yen(r.total)}`).join('\n\n'),$('#pcMsg'))};
-$('#cpCsv').onclick=()=>{const[y,m]=ym;copy('名前,時給,日数,労働分,深夜分,残業分,基本給,深夜手当,残業手当,交通費,支給額\n'+payroll(y,m).map(r=>[r.E.name,r.E.wage,r.days,r.work,r.night,r.ot,r.base,r.nAdd,r.oAdd,r.tr,r.total].join(',')).join('\n'),$('#pcMsg'))};
+$('#cpCsv').onclick=()=>{const[y,m]=ym;copy('名前,時給,日数,労働分,深夜分,残業分,基本給,深夜手当,残業手当,交通費,支給額\n'+payroll(y,m).map(r=>[r.E.name,r.wages.join('/'),r.days,r.work,r.night,r.ot,r.base,r.nAdd,r.oAdd,r.tr,r.total].join(',')).join('\n'),$('#pcMsg'))};
 $('#mPrev').onclick=()=>{ym=ym[1]==1?[ym[0]-1,12]:[ym[0],ym[1]-1];renderPay()};
 $('#mNext').onclick=()=>{ym=ym[1]==12?[ym[0]+1,1]:[ym[0],ym[1]+1];renderPay()};
 
 /* ---- 従業員・設定 ---- */
 let edEmp=null;
 $('#sf').addEventListener('submit',ev=>{
-  ev.preventDefault();const v={name:$('#fN').value.trim(),kana:$('#fK').value.trim(),wage:+$('#fW').value||0,trans:+$('#fT').value||0,alias:$('#fA').value.split(/[、,，\s]+/).map(s=>s.trim()).filter(Boolean),want:Math.max(0,+$('#fWant').value||0),avail:readAv()};if(!v.name)return;
+  ev.preventDefault();const v={name:$('#fN').value.trim(),kana:$('#fK').value.trim(),wage:+$('#fW').value||0,trans:+$('#fT').value||0,alias:$('#fA').value.split(/[、,，\s]+/).map(s=>s.trim()).filter(Boolean),want:Math.max(0,+$('#fWant').value||0),avail:readAv(),wageHist:whTmp.slice().sort((a,b)=>a.from.localeCompare(b.from))};if(!v.name)return;
   if(edEmp)Object.assign(edEmp,v);else S.emps.push({id:uid(),...v});
   endEdit();saveDraft();save();
 });
-function endEdit(){edEmp=null;$('#sfT').textContent='スタッフを追加';$('#fB').textContent='追加';$('#fX').hidden=$('#fD').hidden=true;$('#fD').textContent='このスタッフを削除';delete $('#fD').dataset.sure;$('#sf').reset();$('#fT').value=0;$('#fWant').value=0;renderAv(null)}
+let whTmp=[];
+function renderWH(){$('#fWH').innerHTML=whTmp.length?whTmp.slice().sort((a,b)=>a.from.localeCompare(b.from)).map(h=>`<div class="prow2" style="padding:8px 0"><b class="n">${esc(h.from.replace(/-/g,'/'))}から ${yen(h.wage)}</b><button type="button" class="ghost" data-whx="${esc(h.from)}" style="min-height:40px;padding:0 12px">消す</button></div>`).join(''):'<p class="cnt" style="margin:4px 0">変更なし</p>'}
+$('#fWHa').onclick=()=>{const d=$('#fWHd').value,w=+$('#fWHw').value;if(!d||!w)return;whTmp=whTmp.filter(h=>h.from!==d);whTmp.push({from:d,wage:w});$('#fWHd').value='';$('#fWHw').value='';renderWH()};
+$('#fWH').addEventListener('click',ev=>{const b=ev.target.closest('[data-whx]');if(!b)return;whTmp=whTmp.filter(h=>h.from!==b.dataset.whx);renderWH()});
+function endEdit(){edEmp=null;whTmp=[];renderWH();$('#sfT').textContent='スタッフを追加';$('#fB').textContent='追加';$('#fX').hidden=$('#fD').hidden=true;$('#fD').textContent='このスタッフを削除';delete $('#fD').dataset.sure;$('#sf').reset();$('#fT').value=0;$('#fWant').value=0;renderAv(null)}
 $('#fX').onclick=()=>{endEdit();saveDraft()};
 $('#fD').onclick=()=>{const b=$('#fD');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='シフトも消えます。もう一度押す';return}const id=edEmp.id;S.emps=S.emps.filter(x=>x.id!==id);S.shifts=S.shifts.filter(x=>x.emp!==id);endEdit();saveDraft();save()};
 $('#sl').addEventListener('click',ev=>{
   const e=ev.target.closest('[data-ed]');
-  if(e){edEmp=empOf(e.dataset.ed);$('#fN').value=edEmp.name;$('#fK').value=edEmp.kana||'';$('#fW').value=edEmp.wage;$('#fT').value=edEmp.trans||0;$('#fA').value=(edEmp.alias||[]).join('、');$('#fWant').value=edEmp.want||0;renderAv(edEmp);$('#sfT').textContent=edEmp.name+'さんを編集';$('#fB').textContent='保存';$('#fX').hidden=$('#fD').hidden=false;$('#sfT').scrollIntoView({behavior:'smooth',block:'start'})}
+  if(e){edEmp=empOf(e.dataset.ed);$('#fN').value=edEmp.name;$('#fK').value=edEmp.kana||'';$('#fW').value=edEmp.wage;whTmp=(edEmp.wageHist||[]).map(h=>({...h}));renderWH();$('#fT').value=edEmp.trans||0;$('#fA').value=(edEmp.alias||[]).join('、');$('#fWant').value=edEmp.want||0;renderAv(edEmp);$('#sfT').textContent=edEmp.name+'さんを編集';$('#fB').textContent='保存';$('#fX').hidden=$('#fD').hidden=false;$('#sfT').scrollIntoView({behavior:'smooth',block:'start'})}
 });
 $('#cf').addEventListener('submit',ev=>{ev.preventDefault();S.minStaff=Math.max(1,+$('#cMs').value||2);S.store=$('#cN').value.trim();S.nightRate=+$('#cNr').value||0;S.otRate=+$('#cOr').value||0;S.round=$('#cR').value;S.open=$('#cOp').value||'10:30';S.close=$('#cCl').value||'20:30';S.days=[...document.querySelectorAll('#cD input:checked')].map(i=>+i.value);S.slots=readSlots();save()});
 
