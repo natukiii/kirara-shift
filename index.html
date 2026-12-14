@@ -151,8 +151,9 @@ textarea{min-height:220px;resize:vertical}
 
 <section id="v-line" hidden>
   <div id="inbox" hidden>
-    <h3 class="astep" style="margin-top:0">LINEから届いたメッセージ</h3>
+    <div class="bar" style="margin:0 0 8px"><h3 class="astep" style="margin:0 auto 0 0">LINEから届いたメッセージ</h3><button id="inAll" class="pri" hidden>勤怠をまとめてシフトに反映</button></div>
     <div id="inList"></div>
+    <p id="inMsg" class="cnt" style="font-weight:700;color:var(--emd)"></p>
   </div>
   <div class="two">
     <div>
@@ -719,7 +720,8 @@ function parseClock(text,msgTime){
     if(!CLOCK.test(line))continue;
     const kind=/休憩/.test(line)?(/戻|もど|終|明け|あがり|上がり|おわ/.test(line)?'bEnd':'bStart'):/退勤|上がり|あがり/.test(line)?'out':/出勤/.test(line)?'in':/戻|もどり/.test(line)?'bEnd':'in';
     const emps=findEmps(line);
-    out.push({date,time:(tm?pad(+tm[1]%24)+':'+(tm[2]||'00'):lastT||mt),kind,emps,src:raw.trim()});
+    const tok=line.replace(/\d{1,2}\s*(?::|時)\s*(\d{2})?分?/,'').replace(/出勤|退勤|休憩|入ります|入りました|戻りました|戻ります|戻りです|戻り|もどりました|もどり|です|します|しました|上がり|あがり|終わり|おわり|明け|[、。！!・\s　]/g,'').trim();
+    out.push({date,time:(tm?pad(+tm[1]%24)+':'+(tm[2]||'00'):lastT||mt),kind,emps,tok,src:raw.trim()});
   }
   return out;
 }
@@ -757,13 +759,44 @@ function loadInbox(){if(!gs()||!google.script.run.inbox)return;google.script.run
   inboxItems=rest;renderInbox();
   if(applied){save();setTimeout(()=>st('LINEの勤怠報告を'+applied+'件反映しました'),50)}
 }).withFailureHandler(()=>{}).inbox(pin)}
+const KIND={in:'出勤',out:'退勤',bStart:'休憩入り',bEnd:'休憩戻り'};
 function renderInbox(){
   $('#inbox').hidden=!inboxItems.length;
+  for(const m of inboxItems)if(m.clk===undefined)m.clk=CLOCK.test(m.text)?parseClock(m.text,m.time).map(c=>({...c,pick:c.emps[0]?c.emps[0].id:''})):[];
+  const opts=v=>'<option value="">← 名前を選ぶ</option>'+SE().map(e=>`<option value="${esc(e.id)}" ${e.id===v?'selected':''}>${esc(e.name)}</option>`).join('');
+  $('#inAll').hidden=!inboxItems.some(m=>m.clk.length);
   $('#inList').innerHTML=inboxItems.map(m=>`<div class="inb"><div class="dh"><b class="n" style="font-size:16px">${esc(m.time)}</b></div><pre>${esc(m.text)}</pre>
-    <div class="bar"><button class="pri" data-iw="${esc(m.id)}">希望として読み取る</button><button class="ghost" data-is="${esc(m.id)}">シフトとして読み取る</button><button class="ghost" data-id2="${esc(m.id)}">済みにする</button></div></div>`).join('');
+    ${m.clk.length?m.clk.map((c,i)=>`<div class="prow2" style="align-items:center"><b class="n" style="white-space:nowrap">${esc(c.time||'--:--')} ${KIND[c.kind]}</b><select data-cm="${esc(m.id)}" data-ci="${i}" style="max-width:60%">${opts(c.pick)}</select></div>`).join('')+
+      `<div class="bar" style="margin-top:8px"><button class="pri" data-ic="${esc(m.id)}">シフトに反映</button><button class="ghost" data-id2="${esc(m.id)}">済みにする</button></div>`
+    :`<div class="bar"><button class="pri" data-iw="${esc(m.id)}">希望として読み取る</button><button class="ghost" data-is="${esc(m.id)}">シフトとして読み取る</button><button class="ghost" data-id2="${esc(m.id)}">済みにする</button></div>`}</div>`).join('');
 }
+$('#inList').addEventListener('change',ev=>{const s=ev.target.closest('[data-cm]');if(!s)return;const m=inboxItems.find(x=>x.id===s.dataset.cm);if(m)m.clk[+s.dataset.ci].pick=s.value});
+/* 勤怠を反映：名前を手で選んだときは、その書き方を呼び名として覚える */
+function applyInbox(m){
+  if(!m.clk.length||m.clk.some(c=>!c.pick||!c.time))return -1;
+  let n=0;
+  for(const c of m.clk.slice().sort((a,b)=>({in:0,bStart:1,bEnd:2,out:3}[a.kind]-{in:0,bStart:1,bEnd:2,out:3}[b.kind]))){
+    const e=empOf(c.pick);if(!e)continue;
+    if(!c.emps.some(x=>x.id===e.id)&&c.tok&&c.tok.length>=2&&c.tok.length<=12){e.alias=e.alias||[];if(!e.alias.includes(c.tok))e.alias.push(c.tok)}
+    n+=applyClock({...c,emps:[e]});
+  }
+  S.doneMsgs=S.doneMsgs||[];S.doneMsgs.push(m.id);
+  google.script.run.withSuccessHandler(()=>{}).withFailureHandler(()=>{}).inboxDone(m.id,pin);
+  return n;
+}
+$('#inAll').onclick=()=>{
+  let n=0,skip=0;const keep=[];
+  /* 古い報告から順に */
+  for(const m of inboxItems.slice().sort((a,b)=>String(a.time).localeCompare(String(b.time)))){if(!m.clk.length){keep.push(m);continue}const r=applyInbox(m);if(r<0){skip++;keep.push(m)}else n+=r}
+  inboxItems=inboxItems.filter(m=>keep.includes(m));renderInbox();
+  if(n)save();$('#inMsg').textContent=(n?`勤怠を${n}件シフトに反映しました`+(skip?`（名前が選ばれていない${skip}件は残しています）`:''):(skip?'名前を選んでから反映してください':'反映するものがありません'));
+};
 $('#inList').addEventListener('click',ev=>{
-  const b=ev.target.closest('button');if(!b)return;const id=b.dataset.iw||b.dataset.is||b.dataset.id2,m=inboxItems.find(x=>x.id===id);if(!m)return;
+  const b=ev.target.closest('button');if(!b)return;
+  if(b.dataset.ic){const m=inboxItems.find(x=>x.id===b.dataset.ic);if(!m)return;const r=applyInbox(m);
+    if(r<0){$('#inMsg').textContent='名前を選んでから反映してください';return}
+    inboxItems=inboxItems.filter(x=>x!==m);renderInbox();save();$('#inMsg').textContent=`勤怠を${r}件シフトに反映しました`;return}
+  const id=b.dataset.iw||b.dataset.is||b.dataset.id2,m=inboxItems.find(x=>x.id===id);if(!m)return;
   if(b.dataset.iw||b.dataset.is){$('#lt').value=m.text;(b.dataset.iw?$('#parseW'):$('#parse')).click();$('#lt').scrollIntoView({behavior:'smooth'})}
   inboxItems=inboxItems.filter(x=>x.id!==id);renderInbox();
   google.script.run.withSuccessHandler(()=>{}).withFailureHandler(()=>{}).inboxDone(id,pin);
