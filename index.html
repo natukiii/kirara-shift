@@ -192,7 +192,7 @@ td.r,th.r{text-align:right}tfoot td{font-weight:800;border-top:2px solid var(--i
   <div class="mnav"><button id="mPrev" aria-label="前の月">‹</button><h2 id="mT" class="n"></h2><button id="mNext" aria-label="次の月">›</button></div>
   <div class="big" id="big"></div>
   <div id="payT"></div>
-  <div class="bar" style="margin-top:16px"><button id="cpP" class="ghost">給与明細をLINE用にコピー</button><button id="cpCsv" class="ghost">CSVでコピー</button><span id="pcMsg" class="cnt"></span></div>
+  <div class="bar" style="margin-top:16px"><button id="cpP" class="ghost">給与明細をLINE用にコピー</button><button id="xlsx" class="pri">Excelで保存</button><button id="cpCsv" class="ghost">CSVでコピー</button><span id="pcMsg" class="cnt"></span></div>
   <p class="cnt" id="payNote"></p>
 </section>
 
@@ -559,6 +559,39 @@ $('#cpW').onclick=()=>{
   copy(out.trim(),$('#cpMsg'));
 };
 $('#cpP').onclick=()=>{const[y,m]=ym;copy(payroll(y,m).map(r=>`【${y}年${m}月 給与（目安）】\n${r.E.name}さん\n出勤 ${r.days}日／${hm(r.work)}\n基本給 ${yen(r.base)}\n割増 ${yen(r.nAdd+r.oAdd)}\n交通費 ${yen(r.tr)}\n支給額 ${yen(r.total)}`).join('\n\n'),$('#pcMsg'))};
+/* ---- Excel（.xlsx）で保存：一覧＋一人ずつの明細シート ---- */
+let xlsxP=null;
+const loadXlsx=()=>xlsxP||(xlsxP=new Promise((ok,ng)=>{const s=document.createElement('script');s.src='xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>{xlsxP=null;ng()};document.head.appendChild(s)}));
+const hrs=m=>Math.round(m/60*100)/100;
+$('#xlsx').onclick=async()=>{
+  const msg=$('#pcMsg');msg.textContent='Excelを作っています…';
+  let X;try{X=await loadXlsx()}catch(e){msg.textContent='Excelの準備ができませんでした。電波を確認してください';return}
+  const[y,m]=ym,rows=payroll(y,m),pre=y+'-'+pad(m)+'-',store=S.store||'季らら';
+  if(!rows.length){msg.textContent='この月のシフトがありません';return}
+  const wb=X.utils.book_new(),yenF='#,##0',sum=k=>rows.reduce((a,r)=>a+r[k],0);
+  const fmt=(ws,cols)=>{const r=X.utils.decode_range(ws['!ref']);for(let R=r.s.r;R<=r.e.r;R++)for(const C of cols){const c=ws[X.utils.encode_cell({r:R,c:C})];if(c&&c.t==='n')c.z=yenF}};
+  /* 一覧 */
+  const head=['名前','時給','出勤日数','働いた時間','時間（10進）','深夜','残業','基本給','深夜手当','残業手当','交通費','支給額'];
+  const body=rows.map(r=>[r.E.name,r.wages.length===1?r.wages[0]:r.wages.join(' → '),r.days,hm(r.work),hrs(r.work),hm(r.night),hm(r.ot),r.base,r.nAdd,r.oAdd,r.tr,r.total]);
+  const tot=['合計','',sum('days'),hm(sum('work')),hrs(sum('work')),hm(sum('night')),hm(sum('ot')),sum('base'),sum('nAdd'),sum('oAdd'),sum('tr'),sum('total')];
+  const ws=X.utils.aoa_to_sheet([[`${store}　${y}年${m}月 給与一覧（目安）`],[],head,...body,tot,[],['※ 時給×働いた時間＋深夜・残業の割増＋交通費で計算した目安です。税金・社会保険料は引いていません。']]);
+  ws['!cols']=[{wch:14},{wch:14},{wch:9},{wch:11},{wch:11},{wch:8},{wch:8},{wch:11},{wch:10},{wch:10},{wch:9},{wch:12}];
+  fmt(ws,[1,7,8,9,10,11]);X.utils.book_append_sheet(wb,ws,'一覧');
+  /* 一人ずつの明細 */
+  const used=new Set(['一覧']);
+  for(const r of rows){
+    const l=S.shifts.filter(x=>x.emp===r.E.id&&x.date.startsWith(pre)).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
+    const lines=l.map(x=>{const c=calc(x),w=wageAt(r.E,x.date),d=pd(x.date);return[`${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）`,tShort(x.start),tShort(x.end),x.brk||0,hm(c.work),hm(c.night),w,R(w*c.work/60)+R(w*S.nightRate/100*c.night/60)]});
+    const a=[[`${store}　${y}年${m}月 給与明細（目安）`],[`${r.E.name} 様`],[],['日付','始まり','終わり','休憩（分）','働いた時間','深夜','時給','金額'],...lines,[],
+      ['出勤日数',r.days],['働いた時間',hm(r.work)],['基本給',r.base],['深夜手当',r.nAdd],['残業手当',r.oAdd],['交通費',r.tr],['支給額',r.total],[],['※ 税金・社会保険料は引いていません。1日8時間を超えた分は残業手当として別に計算しています。']];
+    const s=X.utils.aoa_to_sheet(a);s['!cols']=[{wch:13},{wch:9},{wch:9},{wch:10},{wch:11},{wch:8},{wch:9},{wch:11}];
+    fmt(s,[1,6,7]);
+    let name=r.E.name.replace(/[\[\]:*?\/\\]/g,'').slice(0,28)||'スタッフ';while(used.has(name))name+='_';used.add(name);
+    X.utils.book_append_sheet(wb,s,name);
+  }
+  X.writeFile(wb,`${store}_給与_${y}年${m}月.xlsx`);
+  msg.textContent='Excelファイルを保存しました';
+};
 $('#cpCsv').onclick=()=>{const[y,m]=ym;copy('名前,時給,日数,労働分,深夜分,残業分,基本給,深夜手当,残業手当,交通費,支給額\n'+payroll(y,m).map(r=>[r.E.name,r.wages.join('/'),r.days,r.work,r.night,r.ot,r.base,r.nAdd,r.oAdd,r.tr,r.total].join(',')).join('\n'),$('#pcMsg'))};
 $('#mPrev').onclick=()=>{ym=ym[1]==1?[ym[0]-1,12]:[ym[0],ym[1]-1];renderPay()};
 $('#mNext').onclick=()=>{ym=ym[1]==12?[ym[0]+1,1]:[ym[0],ym[1]+1];renderPay()};
