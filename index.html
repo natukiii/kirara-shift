@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>シフト管理</title>
-<meta name="theme-color" content="#00a86b">
+<meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="シフト管理">
@@ -13,20 +13,19 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
 <script src="config.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;800&family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE: 店長の手元に置く実務ツール。きびきび、迷わない
-   IDEA: 薬箱のラベルのように区切られた勤務表。週は帯、人は色札
-   PICTURE: 一週間のシフト表そのもの。開いた瞬間に今週が見える
-   COLOUR and TYPE: 白地・エメラルド・淡ピンク・黒。Schibsted Grotesk（数字）＋Zen Kaku Gothic New
-   LAYOUT: 上にタブ、その下に作業面。スマホは1列 */
-:root{color-scheme:light dark;--bg:#fff;--ink:#0b0b0b;--sub:#555;--em:#00a86b;--emd:#007a4e;--pk:#ffd6e0;--line:#e3e3e3;--card:#f7f7f5;--inb:#bbb;--c0:#e9e9e9;--chi:#007a4e}
-@media (prefers-color-scheme:dark){:root{--bg:#04140d;--ink:#eaf5ef;--sub:#9fb8aa;--emd:#3fd69a;--pk:#4a2430;--line:#1d3a2d;--card:#0a2219;--inb:#2c5442;--c0:#1d3a2d;--chi:#0f7a52}}
+/* VOICE: 業務管理SaaSの落ち着いた実務ツール
+   IDEA: 白いカードに情報を区切って並べる管理画面
+   PICTURE: 月のシフト表と人件費の数字
+   COLOUR and TYPE: 白・ごく薄いグレー・落ち着いたブルー。Inter（数字）＋Noto Sans JP
+   LAYOUT: 上に白いヘッダーと下線タブ、その下にカード。スマホは1列 */
+:root{color-scheme:light;--bg:#fff;--page:#f5f7fa;--ink:#1f2937;--sub:#6b7280;--em:#3b6fd4;--emd:#2b55a8;--pk:#eef4ff;--line:#e6e9ef;--card:#f8fafc;--inb:#d5dae3;--c0:#eef1f5;--chi:#2b55a8;--red:#dc4c4c;--redbg:#fdeeee}
 *{box-sizing:border-box;min-width:0}
 input,select,textarea,button{-webkit-appearance:none;appearance:none}input[type=checkbox]{-webkit-appearance:auto;appearance:auto}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.7 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
-.n{font-family:"Schibsted Grotesk","Zen Kaku Gothic New",sans-serif;font-variant-numeric:tabular-nums}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.n{font-family:"Inter","Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums}
 button,input,select,textarea{font:inherit;color:inherit}
 button{min-height:52px;border-radius:12px;border:2px solid var(--ink);background:transparent;padding:0 20px;font-weight:700;font-size:17px;cursor:pointer}
 button.pri{background:var(--em);border-color:var(--em);color:#fff}button.ghost{border-color:var(--line)}
@@ -69,7 +68,7 @@ main{max-width:1100px;margin:0 auto;padding:20px max(4vw,16px) 60px}
 .dh{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;background:var(--card)}
 .today .dh{background:var(--pk)}
 .dh b{font-size:22px}.dh .cnt{margin:0 auto 0 0}
-.sat .dh b{color:#2b6fd6}.sun .dh b{color:#d63b5a}
+.sat .dh b{color:#2b6fd6}.sun .dh b{color:var(--red)}
 .row{display:flex;align-items:center;gap:12px;width:100%;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;min-height:56px;padding:0 16px;font-size:18px;text-align:left}
 .row i{width:6px;align-self:stretch;margin:10px 0;border-radius:3px;flex:none}
 .row span{margin-left:auto;font-weight:500;white-space:nowrap}
@@ -78,9 +77,9 @@ main{max-width:1100px;margin:0 auto;padding:20px max(4vw,16px) 60px}
 .tl{padding:10px 16px 8px;border-top:1px solid var(--line)}
 .tlb{display:flex;height:34px;border-radius:8px;overflow:hidden;gap:2px}
 .tlb div{display:grid;place-items:center;font-weight:800;font-size:15px;color:#fff;min-width:0;overflow:hidden;white-space:nowrap}
-.c0{background:var(--c0);color:var(--sub)!important}.cLow{background:#d63b5a}.cOk{background:var(--em)}.cHi{background:var(--chi)}
+.c0{background:var(--c0);color:var(--sub)!important}.cLow{background:var(--red)}.cOk{background:var(--em)}.cHi{background:var(--chi)}
 .tlt{display:flex;justify-content:space-between;font-size:13px;color:var(--sub);margin-top:3px}
-.tlw{font-size:14px;color:#d63b5a;font-weight:700;margin-top:4px}
+.tlw{font-size:14px;color:var(--red);font-weight:700;margin-top:4px}
 .copyPrev{margin:0 16px 14px;min-height:48px;width:calc(100% - 32px);border-style:dashed;border-color:var(--em);color:var(--emd)}
 .pcb{display:flex;gap:8px;padding:0 16px 14px;flex-wrap:wrap}.pcb button{min-height:44px;font-size:15px;flex:1 1 140px;border-color:var(--line)}
 .pcb span{flex-basis:100%;font-size:14px;color:var(--emd)}
@@ -101,7 +100,7 @@ main{max-width:1100px;margin:0 auto;padding:20px max(4vw,16px) 60px}
   .chip.wx{color:var(--sub);background:var(--card)}
   .chip.wn{color:var(--sub);border-style:dashed}
   </style>
-  <button id="goAuto" class="ghost" style="width:100%;margin:0 0 10px;min-height:44px;font-size:15px">自動でシフト案を作る</button>
+  <div class="tools"><button id="addX" class="ghost">＋ 営業日以外の出勤を追加</button><button id="goAuto" class="ghost">自動でシフト案を作る</button></div>
   <div class="wk" id="wk"></div>
   <div class="bar" style="margin-top:16px"><button id="cpW" class="pri">この月のシフトをLINE用にコピー</button><span id="cpMsg" class="cnt"></span></div>
 </section>
@@ -120,7 +119,7 @@ textarea{min-height:220px;resize:vertical}
 <style>
 .chips{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px 14px}
 .chip{min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);font-weight:700;font-size:16px}
-.chip.off{background:#d63b5a;border-color:#d63b5a;color:#fff;text-decoration:line-through}
+.chip.off{background:var(--red);border-color:var(--red);color:#fff;text-decoration:line-through}
 .chip small{font-weight:500;margin-left:4px}
 .inb{border:1.5px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden}
 .inb pre{margin:0;padding:10px 16px;font:inherit;font-size:15px;white-space:pre-wrap;max-height:9.5em;overflow:hidden}
@@ -129,7 +128,7 @@ textarea{min-height:220px;resize:vertical}
 .astep{font-size:19px;margin:18px 0 8px}
 .prow2{display:flex;justify-content:space-between;gap:10px;padding:10px 16px;border-top:1px solid var(--line)}
 .prow2 span{white-space:nowrap;color:var(--sub)}
-.warn{color:#d63b5a;font-weight:700}
+.warn{color:var(--red);font-weight:700}
 .chk{display:flex;gap:10px;align-items:center;font-size:16px;color:var(--ink);font-weight:500;margin:6px 0}
 .chk input{width:22px;min-height:22px;-webkit-appearance:auto;appearance:auto}
 .avr{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;margin-top:6px}
@@ -258,7 +257,72 @@ dialog h3{margin:0 0 12px}
 .g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px}
 .g2 input{-webkit-appearance:none;appearance:none;width:100%;min-width:0;display:block}
 </style>
-<dialog id="pinDlg"><form id="pinF"><h3>暗証番号</h3><input id="pinIn" type="password" inputmode="numeric" autocomplete="off" style="font-size:28px;letter-spacing:.3em;text-align:center"><p id="pinErr" hidden style="color:#d63b5a;font-weight:700;margin:8px 0 0">番号がちがいます</p><div class="bar" style="margin:14px 0 0"><button class="pri" style="width:100%">開く</button></div></form></dialog>
+<style id="saas">
+body{background:var(--page)}
+header{background:#fff;color:var(--ink);border-bottom:1px solid var(--line);padding:calc(12px + env(safe-area-inset-top)) max(4vw,16px) 0;position:sticky;top:0;z-index:5}
+h1{font-size:20px;font-weight:700;letter-spacing:.01em}
+#st{background:var(--card);color:var(--sub);border:1px solid var(--line);font-size:13px;font-weight:600;padding:3px 12px}
+#saveNow{background:var(--em);color:#fff;border-color:var(--em);min-height:36px;font-size:14px}
+nav{gap:0;margin-top:8px}
+nav a{color:var(--sub);font-size:15px;font-weight:600;padding:10px 8px 12px;border-radius:0;border-bottom:3px solid transparent}
+nav a.on{background:transparent;color:var(--em);border-bottom-color:var(--em)}
+main{max-width:980px;padding-top:18px}
+button{min-height:46px;border-radius:10px;border:1px solid var(--inb);background:#fff;font-size:15px;font-weight:600;color:var(--ink)}
+button.pri{background:var(--em);border-color:var(--em);color:#fff}
+button.ghost{background:#fff;border-color:var(--inb);color:var(--ink)}
+button:hover{filter:brightness(.98)}
+input,select,textarea{border:1px solid var(--inb);border-radius:8px;font-size:16px;min-height:46px;background:#fff}
+label{font-size:13px;color:var(--sub);font-weight:600}
+.mnav{background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px;margin-bottom:12px}
+.mnav h2{font-size:18px;font-weight:700}
+.mnav button{border:0;font-size:22px;color:var(--sub);background:transparent;min-height:40px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}.tools button{flex:1 1 200px;min-height:42px;font-size:14px}
+#costSum{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:0 0 12px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+#costSum span{color:var(--sub);font-size:13px;font-weight:600;opacity:1}#costSum b{color:var(--ink);font-size:clamp(28px,7vw,36px);font-weight:700;margin:2px 0}
+#costSum small{color:var(--sub);opacity:1;font-size:13px}
+.day,.pc,.inb{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgba(16,24,40,.04);margin-bottom:12px}
+.dh{background:#fff;border-bottom:1px solid var(--line);padding:10px 10px 10px 16px}
+.dh b{font-size:17px;font-weight:700}
+.today{outline:2px solid var(--em);outline-offset:-1px}.today .dh{background:var(--pk)}
+.xday{font-style:normal;font-size:12px;font-weight:700;color:#8a5a00;background:#fff4dc;border:1px solid #f5d999;border-radius:6px;padding:1px 6px}
+.add{min-height:36px;width:40px;font-size:20px;color:var(--em);border-color:var(--line)}
+.row{border-top:0;border-bottom:1px solid var(--line);min-height:52px;font-size:16px}.row:last-of-type{border-bottom:0}
+.row b{font-weight:600}.row span{color:var(--ink);font-weight:500}
+.row i{width:4px;margin:12px 0}
+.row small.live{background:var(--redbg);color:var(--red)}.row small.done{background:#eaf1fd;color:var(--emd)}
+.tl{border-top:1px solid var(--line)}
+.tlb{height:26px;border-radius:6px;gap:2px}.tlb div{font-size:12px;font-weight:600}
+.cOk{background:#7fa2e6}.cHi{background:var(--chi)}.cLow{background:var(--red)}.c0{background:var(--c0)}
+.tlw{font-size:13px;font-weight:600}
+.wish{border-top:1px solid var(--line);background:var(--card)}
+.wish>span{font-size:12px;font-weight:600;color:var(--sub)}
+.chip{min-height:38px;font-size:14px;font-weight:600;border:1px solid var(--inb);background:#fff;border-radius:999px;padding:0 12px}
+.chip small{color:var(--sub);font-weight:500}
+.chip.wn{border-style:dashed;color:var(--sub)}.chip.wx{background:var(--c0);color:var(--sub);border-color:var(--c0)}
+.chip.off{background:var(--redbg);border-color:#f4c7c7;color:var(--red);text-decoration:line-through}
+.chip.pick{background:var(--em);border-color:var(--em);color:#fff}
+.copyPrev{border:1px dashed var(--em);color:var(--emd);background:#fff;font-size:14px}
+.empty{font-size:14px}
+.cnt{font-size:13px}
+.big div{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.big .tot{background:#fff;color:var(--ink)}.big .tot span{color:var(--sub)}.big .tot b{color:var(--ink)}
+.big span{font-size:13px;font-weight:600}.big b{font-size:24px;font-weight:700}
+.ph{background:#fff;border-bottom:1px solid var(--line);font-size:17px}.ph i{width:4px;height:20px}
+.pc dl div{border-bottom:1px solid var(--line)}.pc dt{font-size:14px}.pc dd{font-size:15px;font-weight:600}
+.pcb button{min-height:40px;font-size:14px}
+.form{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.staff{background:#fff;border:1px solid var(--line);border-radius:12px}
+.srow{font-size:16px;min-height:54px}.srow span:last-child{color:var(--sub)}
+.astep{font-size:16px;font-weight:700}
+.inb .dh b{font-size:14px!important;color:var(--sub)}
+.inb pre{font-size:14px;color:var(--ink)}
+.prow2{font-size:15px}
+textarea{font-size:15px}
+dialog{border-radius:14px;box-shadow:0 20px 50px rgba(16,24,40,.25)}
+dialog h3{font-size:18px}
+#costSum,.day,.pc{transition:box-shadow .15s}
+</style>
+<dialog id="pinDlg"><form id="pinF"><h3>暗証番号</h3><input id="pinIn" type="password" inputmode="numeric" autocomplete="off" style="font-size:28px;letter-spacing:.3em;text-align:center"><p id="pinErr" hidden style="color:var(--red);font-weight:700;margin:8px 0 0">番号がちがいます</p><div class="bar" style="margin:14px 0 0"><button class="pri" style="width:100%">開く</button></div></form></dialog>
 <dialog id="cpDlg"><h3>この文章をコピーしてください</h3><textarea id="cpBox" readonly style="min-height:260px"></textarea><div class="bar" style="margin:12px 0 0"><button class="pri" onclick="this.closest('dialog').close()">閉じる</button></div></dialog>
 <dialog id="dlg"><form id="df" method="dialog">
   <h3 id="dT">シフト</h3>
@@ -278,7 +342,7 @@ const pad=n=>String(n).padStart(2,'0');
 const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const WD='日月火水木金土';
-const COL=['#00a86b','#e0457b','#2b6fd6','#f0a020','#8a4fd8','#11a3b5','#d65a2b','#5b8c2a'];
+const COL=['#3b6fd4','#e07a5f','#2a9d8f','#e3a33b','#8e6cc9','#4aa3c7','#d16a8a','#6b9a3c'];
 const yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP');
 const hm=m=>Math.floor(m/60)+':'+pad(Math.round(m%60));
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -361,6 +425,8 @@ function payroll(y,m){
 /* ---- 表示 ---- */
 let ym,sm;
 {const t=new Date();ym=[t.getFullYear(),t.getMonth()+1];sm=[...ym]}
+/* 表示する日：営業日＋営業日以外でシフトが入っている日（臨時出勤） */
+const showDays=([y,m])=>{const pre=y+'-'+pad(m)+'-',set=new Set(bizDays([y,m]).map(ds));for(const x of S.shifts)if(x.date.startsWith(pre))set.add(x.date);return[...set].sort().map(pd)};
 const bizDays=([y,m])=>{const a=[];for(let d=new Date(y,m-1,1);d.getMonth()==m-1;d.setDate(d.getDate()+1))if(S.days.includes(d.getDay()))a.push(new Date(d));return a};
 const empOf=id=>S.emps.find(e=>e.id===id);
 /* あいうえお順（ふりがながあればそれで並べる） */
@@ -388,7 +454,7 @@ function dayCost(k){let t=0;
   return t}
 function wishLabel(w){if(w==='off')return'×休み';if(!w)return'希望なし';if(w.from<=S.open&&S.close<=w.to)return'終日OK';return`${tShort(w.from)}〜${tShort(w.to)}`}
 function renderWeek(){
-  const days=bizDays(sm),now=new Date();
+  const days=showDays(sm),now=new Date();
   $('#wkT').textContent=sm[0]+'年'+sm[1]+'月';
   $('#thisW').hidden=sm[0]===now.getFullYear()&&sm[1]===now.getMonth()+1;
   if(!days.length){$('#wk').innerHTML='<p class="empty">営業日が設定されていません（設定 → 営業日）</p>';return}
@@ -399,7 +465,7 @@ function renderWeek(){
     const k=ds(d),list=S.shifts.filter(x=>x.date===k).sort(byName);
     const pv=new Date(d);pv.setDate(pv.getDate()-7);const pk=ds(pv),pn=S.shifts.filter(x=>x.date===pk).length;
     return`<div class="day ${k===today?'today':''} ${d.getDay()==6?'sat':d.getDay()==0?'sun':''}">
-      <div class="dh"><b class="n">${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）</b><span class="cnt n">${list.length?list.length+'人・'+yen(dayCost(k)):''}</span><button class="add" data-add="${k}" aria-label="追加">＋</button></div>
+      <div class="dh"><b class="n">${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）</b>${S.days.includes(d.getDay())?'':'<em class="xday">臨時</em>'}<span class="cnt n">${list.length?list.length+'人・'+yen(dayCost(k)):''}</span><button class="add" data-add="${k}" aria-label="追加">＋</button></div>
       ${list.length?list.map(x=>{const e=empOf(x.emp);return`<button class="row" data-id="${esc(x.id)}"><i style="background:${colOf(x.emp)}"></i><b>${esc(e?e.name:'（削除済み）')}${x.clockIn&&!x.clockOut?'<small class="live">勤務中</small>':x.clockOut?'<small class="done">報告済</small>':''}${x.noIn?'<small class="live">出勤報告なし</small>':''}</b><span class="n">${esc(tShort(x.start))}〜${esc(tShort(x.end))}${x.brk?`<br><small style="font-size:12px;color:var(--sub)">休憩${x.brk}分</small>`:''}</span></button>`}).join(''):'<p class="empty">シフトなし</p>'}
       ${timeline(list)}${(()=>{const rest=SE().filter(e=>!list.some(x=>x.emp===e.id));if(!rest.length)return'';
         return`<div class="wish"><span>希望（押すとシフトに入れます）</span><div class="chips">${rest.map(e=>{const w=wishOf(e,d);return`<button class="chip ${w==='off'?'wx':!w?'wn':''}" data-wadd="${k}" data-e="${esc(e.id)}">${esc(e.name)}<small class="n">${esc(wishLabel(w))}</small></button>`}).join('')}</div></div>`})()}${!list.length&&pn?`<button class="ghost copyPrev" data-copy="${k}" data-from="${pk}">前の週（${pv.getMonth()+1}/${pv.getDate()}）と同じにする</button>`:''}
@@ -487,7 +553,7 @@ async function copy(t,el){
 }
 $('#cpW').onclick=()=>{
   const today=ds(new Date());let out=`【${S.store?S.store+' ':''}${sm[1]}月のシフト】\n`;
-  for(const d of bizDays(sm)){const k=ds(d);if(k<today&&sm[0]*12+sm[1]===new Date().getFullYear()*12+new Date().getMonth()+1)continue;
+  for(const d of showDays(sm)){const k=ds(d);if(k<today&&sm[0]*12+sm[1]===new Date().getFullYear()*12+new Date().getMonth()+1)continue;
     const l=S.shifts.filter(x=>x.date===k).sort(byName);
     out+=`\n■${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})\n`+(l.length?l.map(x=>`${(empOf(x.emp)||{name:'?'}).name} ${x.start}-${x.end}`).join('\n'):'なし')+'\n'}
   copy(out.trim(),$('#cpMsg'));
@@ -584,6 +650,7 @@ $('#aOk').onclick=()=>{
   plan=null;sm=[...am];save();go('shift');st('シフトを'+n+'件入れました');
 };
 $('#aBack').onclick=()=>{plan=null;go('shift')};
+$('#addX').onclick=()=>{const now=new Date(),cur=sm[0]===now.getFullYear()&&sm[1]===now.getMonth()+1;openDlg(null,cur?ds(now):sm[0]+'-'+pad(sm[1])+'-01');$('#dT').textContent='営業日以外の出勤を追加'};
 $('#goAuto').onclick=()=>{am=[...sm];plan=null;go('auto')};
 $('#aPrev').onclick=()=>{let[y,m]=am;m--;if(m<1){m=12;y--}am=[y,m];plan=null;renderAuto()};
 $('#aNext').onclick=()=>{let[y,m]=am;m++;if(m>12){m=1;y++}am=[y,m];plan=null;renderAuto()};
@@ -691,7 +758,7 @@ function renderWish(){
   $('#imp').hidden=true;$('#wSave').hidden=!wparsed.length;
   if(!wparsed.length){$('#prev2').innerHTML='<p class="empty">希望を読み取れませんでした。日付（例：12月7日）と「終日」「休み」「-17:00」などが入っているか見てください。</p>';return}
   $('#prev2').innerHTML=wparsed.map((p,i)=>`<div class="prow" data-i="${i}"><input type="checkbox" data-k="on" ${p.on?'checked':''} aria-label="保存する"><select data-k="emp">${opts(p.emp)}</select><input type="date" data-k="date" value="${esc(p.date)}">
-    ${p.w==='off'?`<div style="grid-area:s;font-weight:700;color:#d63b5a">休み</div><div style="grid-area:n"></div>`:`<input type="time" data-k="from" value="${esc(p.w.from)}" aria-label="入れる始まり"><input type="time" data-k="to" value="${esc(p.w.to)}" aria-label="入れる終わり">`}<div class="src">${esc(p.src)}</div></div>`).join('');
+    ${p.w==='off'?`<div style="grid-area:s;font-weight:700;color:var(--red)">休み</div><div style="grid-area:n"></div>`:`<input type="time" data-k="from" value="${esc(p.w.from)}" aria-label="入れる始まり"><input type="time" data-k="to" value="${esc(p.w.to)}" aria-label="入れる終わり">`}<div class="src">${esc(p.src)}</div></div>`).join('');
   $('#wSave').textContent=`チェックした${wparsed.filter(p=>p.on).length}件の希望を保存`;
 }
 $('#parseW').onclick=()=>{parsed=[];wparsed=parseWish($('#lt').value);$('#wGo').hidden=true;$('#pMsg').textContent=wparsed.length?wparsed.length+'件の希望が見つかりました':'';renderWish()};
