@@ -708,7 +708,7 @@ $('#wGo').onclick=()=>{const k=Object.keys(S.wish||{}).sort()[0];am=null;if(k){c
 /* ---- 公式LINEから届いたメッセージ ---- */
 let inboxItems=[];
 /* ---- 出勤・休憩・退勤の報告（例：大善寺店 / 12:00 神谷昇喜朗 退勤です）を自動で反映 ---- */
-const CLOCK=/出勤|退勤|休憩|上がり|あがり/;
+const CLOCK=/出勤|退勤|休憩|上がり|あがり|戻り|戻ります|戻りました|もどり/;
 function parseClock(text,msgTime){
   const out=[];const md=String(msgTime||'').match(/(\d{4})\/(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2})/);
   const date=md?md[1]+'-'+pad(+md[2])+'-'+pad(+md[3]):ds(new Date()),mt=md?pad(+md[4])+':'+md[5]:null;
@@ -717,7 +717,7 @@ function parseClock(text,msgTime){
     const line=z2h(raw).trim();if(!line)continue;
     const tm=line.match(/(\d{1,2})\s*(?::|時)\s*(\d{2})?/);if(tm&&+tm[1]<30)lastT=pad(+tm[1]%24)+':'+(tm[2]||'00');
     if(!CLOCK.test(line))continue;
-    const kind=/休憩/.test(line)?(/戻|終|明け|あがり|上がり|おわ/.test(line)?'bEnd':'bStart'):/退勤|上がり|あがり/.test(line)?'out':'in';
+    const kind=/休憩/.test(line)?(/戻|もど|終|明け|あがり|上がり|おわ/.test(line)?'bEnd':'bStart'):/退勤|上がり|あがり/.test(line)?'out':/出勤/.test(line)?'in':/戻|もどり/.test(line)?'bEnd':'in';
     const emps=findEmps(line);
     out.push({date,time:(tm?pad(+tm[1]%24)+':'+(tm[2]||'00'):lastT||mt),kind,emps,src:raw.trim()});
   }
