@@ -97,6 +97,7 @@ main{max-width:1100px;margin:0 auto;padding:20px max(4vw,16px) 60px}
   .wish{padding:8px 16px 12px;border-top:1px dashed var(--line)}
   .wish>span{font-size:14px;color:var(--sub);font-weight:700}
   .wish .chips{padding:6px 0 0}
+  .row small{font-size:12px;font-weight:700;margin-left:6px;padding:1px 6px;border-radius:6px;vertical-align:2px}.row small.live{background:#ffd6e0;color:#a01c3c}.row small.done{background:#e8f6ef;color:#00563a}
   .chip.wx{color:var(--sub);background:var(--card)}
   .chip.wn{color:var(--sub);border-style:dashed}
   </style>
@@ -398,7 +399,7 @@ function renderWeek(){
     const pv=new Date(d);pv.setDate(pv.getDate()-7);const pk=ds(pv),pn=S.shifts.filter(x=>x.date===pk).length;
     return`<div class="day ${k===today?'today':''} ${d.getDay()==6?'sat':d.getDay()==0?'sun':''}">
       <div class="dh"><b class="n">${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）</b><span class="cnt n">${list.length?list.length+'人・'+yen(dayCost(k)):''}</span><button class="add" data-add="${k}" aria-label="追加">＋</button></div>
-      ${list.length?list.map(x=>{const e=empOf(x.emp);return`<button class="row" data-id="${esc(x.id)}"><i style="background:${colOf(x.emp)}"></i><b>${esc(e?e.name:'（削除済み）')}</b><span class="n">${esc(tShort(x.start))}〜${esc(tShort(x.end))}</span></button>`}).join(''):'<p class="empty">シフトなし</p>'}
+      ${list.length?list.map(x=>{const e=empOf(x.emp);return`<button class="row" data-id="${esc(x.id)}"><i style="background:${colOf(x.emp)}"></i><b>${esc(e?e.name:'（削除済み）')}${x.clockIn&&!x.clockOut?'<small class="live">勤務中</small>':x.clockOut?'<small class="done">報告済</small>':''}${x.noIn?'<small class="live">出勤報告なし</small>':''}</b><span class="n">${esc(tShort(x.start))}〜${esc(tShort(x.end))}${x.brk?`<br><small style="font-size:12px;color:var(--sub)">休憩${x.brk}分</small>`:''}</span></button>`}).join(''):'<p class="empty">シフトなし</p>'}
       ${timeline(list)}${(()=>{const rest=SE().filter(e=>!list.some(x=>x.emp===e.id));if(!rest.length)return'';
         return`<div class="wish"><span>希望（押すとシフトに入れます）</span><div class="chips">${rest.map(e=>{const w=wishOf(e,d);return`<button class="chip ${w==='off'?'wx':!w?'wn':''}" data-wadd="${k}" data-e="${esc(e.id)}">${esc(e.name)}<small class="n">${esc(wishLabel(w))}</small></button>`}).join('')}</div></div>`})()}${!list.length&&pn?`<button class="ghost copyPrev" data-copy="${k}" data-from="${pk}">前の週（${pv.getMonth()+1}/${pv.getDate()}）と同じにする</button>`:''}
     </div>`}).join('');
@@ -601,7 +602,7 @@ for(const id of ['#dE','#dD','#dS','#dEn','#dB'])$(id).addEventListener('change'
 /* ---- LINE取込 ---- */
 let parsed=[];
 const z2h=s=>s.replace(/[０-９：／～－]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[〜~ー―−–—]/g,'-');
-const hira=s=>String(s||'').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
+const hira=s=>String(s||'').normalize('NFKC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
 const rawKeys=e=>{const n=e.name.replace(/\s/g,''),sp=e.name.split(/\s+/).filter(Boolean),ks=(e.kana||'').split(/\s+/).filter(Boolean);
   const k=[n,...sp,...(e.alias||[]),(e.kana||'').replace(/\s/g,''),...ks];if(n.length>=3)k.push(n.slice(0,2));
   return[...new Set(k.map(x=>hira(x).trim()).filter(x=>x.length>=2))]};
@@ -706,7 +707,56 @@ $('#wGo').onclick=()=>{const k=Object.keys(S.wish||{}).sort()[0];am=null;if(k){c
 
 /* ---- 公式LINEから届いたメッセージ ---- */
 let inboxItems=[];
-function loadInbox(){if(!gs()||!google.script.run.inbox)return;google.script.run.withSuccessHandler(r=>{if(!r||!Array.isArray(r.items))return;inboxItems=r.items;renderInbox()}).withFailureHandler(()=>{}).inbox(pin)}
+/* ---- 出勤・休憩・退勤の報告（例：大善寺店 / 12:00 神谷昇喜朗 退勤です）を自動で反映 ---- */
+const CLOCK=/出勤|退勤|休憩|上がり|あがり/;
+function parseClock(text,msgTime){
+  const out=[];const md=String(msgTime||'').match(/(\d{4})\/(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2})/);
+  const date=md?md[1]+'-'+pad(+md[2])+'-'+pad(+md[3]):ds(new Date()),mt=md?pad(+md[4])+':'+md[5]:null;
+  let lastT=null;
+  for(const raw of text.split(/\n/)){
+    const line=z2h(raw).trim();if(!line)continue;
+    const tm=line.match(/(\d{1,2})\s*(?::|時)\s*(\d{2})?/);if(tm&&+tm[1]<30)lastT=pad(+tm[1]%24)+':'+(tm[2]||'00');
+    if(!CLOCK.test(line))continue;
+    const kind=/休憩/.test(line)?(/戻|終|明け|あがり|上がり|おわ/.test(line)?'bEnd':'bStart'):/退勤|上がり|あがり/.test(line)?'out':'in';
+    const emps=findEmps(line);
+    out.push({date,time:(tm?pad(+tm[1]%24)+':'+(tm[2]||'00'):lastT||mt),kind,emps,src:raw.trim()});
+  }
+  return out;
+}
+const mm2=t=>{const[a,b]=t.split(':').map(Number);return a*60+b};
+function applyClock(c){
+  let n=0;
+  for(const e of c.emps){
+    const mine=S.shifts.filter(x=>x.emp===e.id&&x.date===c.date).sort((a,b)=>a.start.localeCompare(b.start));
+    let x=mine[0];
+    if(c.kind==='in'){
+      if(!x){x={id:uid(),emp:e.id,date:c.date,start:c.time,end:S.close,brk:0};S.shifts.push(x)}
+      x.start=c.time;x.clockIn=true;n++;
+    }else if(c.kind==='out'){
+      x=mine.filter(s=>s.start<=c.time).pop()||x;
+      if(!x){x={id:uid(),emp:e.id,date:c.date,start:S.open,end:c.time,brk:0,noIn:true};S.shifts.push(x)}
+      x.end=c.time;x.clockOut=true;n++;
+    }else if(x){
+      if(c.kind==='bStart'){x.brkStart=c.time;n++}
+      else if(x.brkStart){const d=Math.max(0,mm2(c.time)-mm2(x.brkStart));x.brk=(x.brkRep?(x.brk||0):0)+d;x.brkRep=true;delete x.brkStart;n++}
+    }
+  }
+  return n;
+}
+function loadInbox(){if(!gs()||!google.script.run.inbox)return;google.script.run.withSuccessHandler(r=>{if(!r||!Array.isArray(r.items))return;
+  /* 出勤・休憩・退勤の報告は、古い順に自動で反映して済みにする */
+  S.doneMsgs=S.doneMsgs||[];let applied=0;const rest=[];
+  for(const m of r.items.slice().reverse()){
+    const cs=CLOCK.test(m.text)?parseClock(m.text,m.time):[];
+    const ok=cs.length&&cs.every(c=>c.emps.length&&c.time);
+    if(!ok){rest.unshift(m);continue}
+    if(!S.doneMsgs.includes(m.id)){for(const c of cs)applied+=applyClock(c);S.doneMsgs.push(m.id)}
+    google.script.run.withSuccessHandler(()=>{}).withFailureHandler(()=>{}).inboxDone(m.id,pin);
+  }
+  S.doneMsgs=S.doneMsgs.slice(-300);
+  inboxItems=rest;renderInbox();
+  if(applied){save();setTimeout(()=>st('LINEの勤怠報告を'+applied+'件反映しました'),50)}
+}).withFailureHandler(()=>{}).inbox(pin)}
 function renderInbox(){
   $('#inbox').hidden=!inboxItems.length;
   $('#inList').innerHTML=inboxItems.map(m=>`<div class="inb"><div class="dh"><b class="n" style="font-size:16px">${esc(m.time)}</b></div><pre>${esc(m.text)}</pre>
