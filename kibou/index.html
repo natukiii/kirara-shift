@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>シフト希望</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="シフト希望">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="icon" type="image/png" href="../icon-192.png">
+<script src="../config.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: スタッフが休み時間にさっと希望を出す、迷わない画面
+   IDEA: 管理アプリと同じ白いカードの業務ツール
+   PICTURE: 月の営業日が並び、日ごとに「終日・時間・休み」を押すだけ
+   COLOUR and TYPE: 白・ごく薄いグレー・落ち着いたブルー。Inter（数字）＋Noto Sans JP
+   LAYOUT: 上に白いヘッダーと下線タブ、その下にカード。スマホ1列 */
+:root{color-scheme:light;--bg:#fff;--page:#f5f7fa;--ink:#1f2937;--sub:#6b7280;--em:#3b6fd4;--emd:#2b55a8;--pk:#eef4ff;--line:#e6e9ef;--card:#f8fafc;--inb:#d5dae3;--red:#dc4c4c;--redbg:#fdeeee}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+input,select,button{-webkit-appearance:none;appearance:none;font:inherit;color:inherit}
+body{margin:0;background:var(--page);color:var(--ink);font:17px/1.65 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.n{font-family:"Inter","Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums}
+button{min-height:46px;border-radius:10px;border:1px solid var(--inb);background:#fff;padding:0 16px;font-size:15px;font-weight:600;cursor:pointer}
+button.pri{background:var(--em);border-color:var(--em);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--em);outline-offset:2px}
+input,select{border:1px solid var(--inb);border-radius:8px;font-size:16px;min-height:46px;background:#fff;padding:6px 10px;width:100%}
+label{display:block;font-size:13px;color:var(--sub);font-weight:600;margin-bottom:4px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:#fff;border-bottom:1px solid var(--line);padding:calc(12px + env(safe-area-inset-top)) max(4vw,16px) 0;position:sticky;top:0;z-index:5}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{margin:0;font-size:20px;font-weight:700}
+#who{font-size:14px;color:var(--sub);font-weight:600;background:none;border:0;min-height:36px;padding:0;text-decoration:underline}
+nav{display:flex;margin-top:8px}
+nav a{flex:1;text-align:center;color:var(--sub);text-decoration:none;font-size:15px;font-weight:600;padding:10px 8px 12px;border-bottom:3px solid transparent}
+nav a.on{color:var(--em);border-bottom-color:var(--em)}
+main{max-width:720px;margin:0 auto;padding:16px max(4vw,16px) 120px}
+.mnav{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px;margin-bottom:12px}
+.mnav h2{margin:0;text-align:center;font-size:18px}.mnav button{border:0;font-size:22px;color:var(--sub);min-height:40px;padding:0}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgba(16,24,40,.04);margin-bottom:12px;overflow:hidden}
+.dh{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.dh b{font-size:17px}.sun b{color:var(--red)}.sat b{color:var(--em)}
+.dh .st{margin-left:auto;font-size:13px;color:var(--sub);font-weight:600}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:12px 16px}
+.seg button{min-height:44px;font-size:14px;padding:0 4px}
+.seg button.on{background:var(--em);border-color:var(--em);color:#fff}
+.seg button.on.off{background:var(--red);border-color:var(--red)}
+.tm{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;padding:0 16px 14px}
+.tm span{color:var(--sub)}
+.hint{font-size:14px;color:var(--sub);margin:0 0 12px}
+.quick{display:flex;gap:8px;margin:0 0 12px;flex-wrap:wrap}.quick button{flex:1 1 140px;min-height:40px;font-size:14px}
+.bottom{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px max(4vw,16px) calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;z-index:5}
+.bottom button{flex:1;min-height:50px;font-size:16px}
+#msg{font-size:14px;font-weight:600;color:var(--emd)}
+.row{display:flex;justify-content:space-between;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);font-size:15px}.row:last-child{border-bottom:0}
+.row.me{background:var(--pk);font-weight:700}
+.empty{color:var(--sub);font-size:14px;padding:12px 16px;margin:0}
+.names{display:grid;gap:8px}.names button{min-height:52px;font-size:16px;text-align:left}
+dialog{border:0;border-radius:14px;padding:20px;width:min(420px,92vw);box-shadow:0 20px 50px rgba(16,24,40,.25)}
+dialog::backdrop{background:#0006}
+dialog h3{margin:0 0 12px;font-size:18px}
+</style>
+
+<header>
+  <div class="top"><h1 id="store">シフト希望</h1><button id="who" hidden></button></div>
+  <nav id="nav"><a href="#wish" class="on">希望を出す</a><a href="#table">シフト表</a></nav>
+</header>
+
+<main>
+  <section id="v-wish">
+    <div class="mnav"><button id="wPrev" aria-label="前の月">‹</button><h2 id="wT" class="n"></h2><button id="wNext" aria-label="次の月">›</button></div>
+    <p class="hint">日ごとに「終日」「時間指定」「休み」を選んで、下の「希望を送る」を押してください。</p>
+    <div class="quick"><button id="allDay">全部「終日」にする</button><button id="allClear">全部「未定」に戻す</button></div>
+    <div id="wList"></div>
+  </section>
+  <section id="v-table" hidden>
+    <div class="mnav"><button id="tPrev" aria-label="前の月">‹</button><h2 id="tT" class="n"></h2><button id="tNext" aria-label="次の月">›</button></div>
+    <div id="tList"></div>
+  </section>
+</main>
+
+<div class="bottom" id="bar"><span id="msg"></span><button id="send" class="pri">希望を送る</button></div>
+
+<dialog id="pinDlg"><form id="pinF"><h3>暗証番号（スタッフ用）</h3>
+  <input id="pinIn" type="password" inputmode="numeric" autocomplete="off" style="font-size:26px;letter-spacing:.3em;text-align:center" aria-label="暗証番号">
+  <p id="pinErr" hidden style="color:var(--red);font-weight:700;margin:8px 0 0">番号がちがいます</p>
+  <button class="pri" style="width:100%;margin-top:14px">開く</button></form></dialog>
+<dialog id="meDlg"><h3>あなたの名前を選んでください</h3><div class="names" id="names"></div></dialog>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const WD='日月火水木金土';
+const tS=t=>String(t).replace(/^0/,'');
+const get=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
+const put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+
+let pin=get('staffpin'),me=get('staffme'),D=null,draft={},dirty=false;
+const now=new Date();
+let wm=[now.getFullYear(),now.getMonth()+1];if(now.getDate()>=15){wm=wm[1]===12?[wm[0]+1,1]:[wm[0],wm[1]+1]}   /* 15日以降は来月の希望から */
+let tm=[now.getFullYear(),now.getMonth()+1];
+
+function api(fn,args){return fetch(window.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args})}).then(r=>r.json())}
+function msg(t){$('#msg').textContent=t}
+
+function load(){
+  if(!window.API_URL){msg('設定がまだです');return}
+  msg('読み込み中…');
+  api('staffData',[pin,me]).then(r=>{
+    if(r&&r.needPin){askPin();msg('');return}
+    if(!r||r.error){msg('読み込めませんでした');return}
+    D=r;$('#pinDlg').open&&$('#pinDlg').close();
+    $('#store').textContent=(D.store||'季らら')+' シフト希望';document.title=$('#store').textContent;
+    if(!me||!D.emps.some(e=>e.id===me)){askMe();msg('');return}
+    const e=D.emps.find(e=>e.id===me);$('#who').hidden=false;$('#who').textContent=e.name+'（変更）';
+    draft={...D.wish};dirty=false;render();msg('');
+  }).catch(()=>msg('読み込めませんでした（電波を確認してください）'));
+}
+function askPin(){$('#pinErr').hidden=!pin;$('#pinIn').value='';if(!$('#pinDlg').open)$('#pinDlg').showModal();$('#pinIn').focus()}
+$('#pinF').addEventListener('submit',ev=>{ev.preventDefault();pin=$('#pinIn').value.trim();put('staffpin',pin);load()});
+function askMe(){
+  const list=D.emps.slice().sort((a,b)=>(a.kana||a.name).localeCompare(b.kana||b.name,'ja'));
+  $('#names').innerHTML=list.map(e=>`<button data-me="${esc(e.id)}">${esc(e.name)}</button>`).join('');
+  if(!$('#meDlg').open)$('#meDlg').showModal();
+}
+$('#names').addEventListener('click',ev=>{const b=ev.target.closest('[data-me]');if(!b)return;me=b.dataset.me;put('staffme',me);$('#meDlg').close();load()});
+$('#who').onclick=()=>{if(dirty&&!confirmLeave())return;askMe()};
+const confirmLeave=()=>{msg('送っていない変更があります。先に「希望を送る」を押してください');return false};
+
+/* 営業日（＋すでにシフトが入っている日） */
+function days([y,m]){const pre=y+'-'+pad(m)+'-',set=new Set();
+  for(let d=new Date(y,m-1,1);d.getMonth()===m-1;d.setDate(d.getDate()+1))if((D.days||[]).includes(d.getDay()))set.add(ds(d));
+  for(const x of D.shifts)if(x.date.startsWith(pre))set.add(x.date);
+  return[...set].sort()}
+
+function kindOf(w){if(w===undefined||w===null)return'none';if(w==='off')return'off';if(w.from<=D.open&&D.close<=w.to)return'all';return'time'}
+function renderWish(){
+  $('#wT').textContent=wm[0]+'年'+wm[1]+'月';
+  const today=ds(new Date()),list=days(wm);
+  $('#wList').innerHTML=list.length?list.map(k=>{const d=pd(k),w=draft[k],kd=kindOf(w),past=k<today;
+    return`<div class="card ${d.getDay()===0?'sun':d.getDay()===6?'sat':''}"><div class="dh"><b class="n">${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）</b><span class="st">${{none:'未定',all:'終日OK',time:`${tS(w&&w.from||'')}〜${tS(w&&w.to||'')}`,off:'休み'}[kd]}${past?'（過ぎた日）':''}</span></div>
+      <div class="seg">${[['all','終日'],['time','時間指定'],['off','休み'],['none','未定']].map(([v,t])=>`<button class="${kd===v?'on':''} ${v==='off'?'off':''}" data-d="${k}" data-k="${v}" ${past?'disabled':''}>${t}</button>`).join('')}</div>
+      ${kd==='time'?`<div class="tm"><input type="time" data-d="${k}" data-t="from" value="${esc(w.from)}" aria-label="何時から"><span>〜</span><input type="time" data-d="${k}" data-t="to" value="${esc(w.to)}" aria-label="何時まで"></div>`:''}</div>`}).join(''):'<p class="empty">この月の営業日はありません</p>';
+}
+$('#wList').addEventListener('click',ev=>{const b=ev.target.closest('[data-k]');if(!b||b.disabled)return;const k=b.dataset.d,v=b.dataset.k;
+  if(v==='all')draft[k]={from:D.open,to:D.close};else if(v==='off')draft[k]='off';else if(v==='none')draft[k]=null;
+  else{const w=draft[k];draft[k]=w&&w.from?{...w}:{from:D.open,to:D.close};if(draft[k].from<=D.open&&D.close<=draft[k].to)draft[k].to='17:00'}
+  dirty=true;msg('まだ送っていません');renderWish()});
+$('#wList').addEventListener('change',ev=>{const i=ev.target.closest('[data-t]');if(!i)return;const w=draft[i.dataset.d];if(w&&w.from){w[i.dataset.t]=i.value;dirty=true;msg('まだ送っていません');
+  const st=i.closest('.card').querySelector('.st');st.textContent=`${tS(w.from)}〜${tS(w.to)}`}});
+$('#allDay').onclick=()=>{const t=ds(new Date());for(const k of days(wm))if(k>=t)draft[k]={from:D.open,to:D.close};dirty=true;msg('まだ送っていません');renderWish()};
+$('#allClear').onclick=()=>{const t=ds(new Date());for(const k of days(wm))if(k>=t)draft[k]=null;dirty=true;msg('まだ送っていません');renderWish()};
+$('#wPrev').onclick=()=>{wm=wm[1]===1?[wm[0]-1,12]:[wm[0],wm[1]-1];renderWish()};
+$('#wNext').onclick=()=>{wm=wm[1]===12?[wm[0]+1,1]:[wm[0],wm[1]+1];renderWish()};
+$('#send').onclick=()=>{
+  const ent={};for(const k of Object.keys(draft)){const a=draft[k],b=D.wish[k];if(JSON.stringify(a??null)!==JSON.stringify(b??null))ent[k]=a??null}
+  if(!Object.keys(ent).length){msg('変更はありません');return}
+  for(const k in ent){const w=ent[k];if(w&&w.from&&w.from>=w.to){msg(`${pd(k).getMonth()+1}/${pd(k).getDate()} の時間を確かめてください`);return}}
+  $('#send').disabled=true;msg('送っています…');
+  api('staffSubmit',[pin,me,ent]).then(r=>{$('#send').disabled=false;
+    if(r&&r.needPin){askPin();return}
+    if(!r||!r.ok){msg('送れませんでした：'+((r&&r.error)||''));return}
+    for(const k in ent){if(ent[k]===null)delete D.wish[k];else D.wish[k]=ent[k]}
+    dirty=false;msg('✓ 希望を送りました');
+  }).catch(()=>{$('#send').disabled=false;msg('送れませんでした（電波を確認してください）')});
+};
+addEventListener('beforeunload',ev=>{if(dirty){ev.preventDefault();ev.returnValue=''}});
+
+function renderTable(){
+  $('#tT').textContent=tm[0]+'年'+tm[1]+'月';
+  const name=id=>(D.emps.find(e=>e.id===id)||{name:'?'}).name,kana=id=>{const e=D.emps.find(e=>e.id===id)||{};return e.kana||e.name||''};
+  const list=days(tm).filter(k=>D.shifts.some(x=>x.date===k));
+  $('#tList').innerHTML=list.length?list.map(k=>{const d=pd(k),l=D.shifts.filter(x=>x.date===k).sort((a,b)=>kana(a.emp).localeCompare(kana(b.emp),'ja'));
+    return`<div class="card"><div class="dh"><b class="n">${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）</b><span class="st">${l.length}人</span></div>
+      ${l.map(x=>`<div class="row ${x.emp===me?'me':''}"><span>${esc(name(x.emp))}</span><span class="n">${esc(tS(x.start))}〜${esc(tS(x.end))}</span></div>`).join('')}</div>`}).join(''):'<p class="empty">この月のシフトはまだ決まっていません</p>';
+}
+$('#tPrev').onclick=()=>{tm=tm[1]===1?[tm[0]-1,12]:[tm[0],tm[1]-1];renderTable()};
+$('#tNext').onclick=()=>{tm=tm[1]===12?[tm[0]+1,1]:[tm[0],tm[1]+1];renderTable()};
+
+let view='wish';
+$('#nav').addEventListener('click',ev=>{const a=ev.target.closest('a');if(!a)return;ev.preventDefault();view=a.getAttribute('href').slice(1);
+  for(const x of document.querySelectorAll('nav a'))x.classList.toggle('on',x===a);
+  $('#v-wish').hidden=view!=='wish';$('#v-table').hidden=view!=='table';$('#bar').hidden=view!=='wish';if(D)view==='wish'?renderWish():renderTable()});
+function render(){renderWish();renderTable()}
+load();
+}
+</script>
+</body>
+</html>

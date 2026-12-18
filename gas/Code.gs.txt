@@ -8,6 +8,9 @@
 // ▼ 暗証番号（好きな数字に変えてから保存してください）
 const PIN = '0000';
 
+// ▼ スタッフ用の暗証番号（希望を出す画面用。管理者用とは別の番号にしてください）
+const STAFF_PIN = '0000';
+
 const UI_NAME = '季らら_アプリ画面.html';
 
 /** GitHub Pages版の画面から呼ばれるAPI（getData / saveData） */
@@ -22,6 +25,8 @@ function doPost(e) {
     const args = req.args || [];
     if (req.fn === 'getData') res = getData(args[0]);
     else if (req.fn === 'saveData') res = saveData(args[0], args[1], args[2]);
+    else if (req.fn === 'staffData') res = staffData(args[0], args[1]);
+    else if (req.fn === 'staffSubmit') res = staffSubmit(args[0], args[1], args[2]);
     else if (req.fn === 'inbox') res = inbox(args[0]);
     else if (req.fn === 'inboxDone') res = inboxDone(args[0], args[1]);
     else if (req.fn === 'ui') {   // 画面本体（ドライブの「季らら_公開画面.html」の最新）
@@ -191,6 +196,61 @@ function write_(sh, header, rows) {
 }
 
 /** 画面から呼ばれる：全データを保存（ほかの端末が先に保存していたら、その内容を返す） */
+/* ---- スタッフ用（給料・時給は返さない） ---- */
+function okStaff_(pin) {
+  const cache = CacheService.getScriptCache();
+  const fails = Number(cache.get('staffFails') || 0);
+  if (fails >= 20) return false;
+  if (String(pin || '') === String(STAFF_PIN)) return true;
+  cache.put('staffFails', String(fails + 1), 3600);
+  return false;
+}
+
+/** スタッフ画面：名前一覧・決まったシフト（名前と時間だけ）・本人の希望 */
+function staffData(pin, empId) {
+  if (!okStaff_(pin)) return { needPin: true };
+  const all = readAll_();
+  const S = all.data || {};
+  const from = Utilities.formatDate(new Date(Date.now() - 62 * 864e5), 'Asia/Tokyo', 'yyyy-MM-dd');
+  const wish = {};
+  if (empId) Object.keys(S.wish || {}).forEach(d => { const w = S.wish[d][empId]; if (w !== undefined) wish[d] = w; });
+  return {
+    store: S.store || '', open: S.open || '10:30', close: S.close || '20:30', days: S.days || [1, 2],
+    emps: (S.emps || []).map(e => ({ id: e.id, name: e.name, kana: e.kana || '' })),
+    shifts: (S.shifts || []).filter(x => x.date >= from).map(x => ({ date: x.date, emp: x.emp, start: x.start, end: x.end })),
+    wish: wish
+  };
+}
+
+/** スタッフ画面：本人の希望を保存（entries: {日付: 'off' | {from,to} | null(取り消し)}） */
+function staffSubmit(pin, empId, entries) {
+  if (!okStaff_(pin)) return { needPin: true };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const all = readAll_();
+    if (!all.ver) return { error: 'まだデータがありません' };
+    const S = all.data;
+    if (!(S.emps || []).some(e => e.id === empId)) return { error: '名前が見つかりません' };
+    S.wish = S.wish || {};
+    let n = 0;
+    Object.keys(entries || {}).forEach(d => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+      const v = entries[d];
+      if (v === null) { if (S.wish[d]) { delete S.wish[d][empId]; if (!Object.keys(S.wish[d]).length) delete S.wish[d]; } return; }
+      if (v !== 'off' && !(v && /^\d{2}:\d{2}$/.test(v.from) && /^\d{2}:\d{2}$/.test(v.to))) return;
+      (S.wish[d] = S.wish[d] || {})[empId] = v === 'off' ? 'off' : { from: v.from, to: v.to };
+      n++;
+    });
+    const conf = {}; Object.keys(S).forEach(k => { if (k !== 'emps' && k !== 'shifts') conf[k] = S[k]; });
+    const ver = String(Date.now());
+    write_(sheet_('設定', CONF_H), CONF_H, [['店舗名', S.store || ''], ['json', JSON.stringify(conf)], ['version', ver]]);
+    return { ok: true, saved: n };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function saveData(json, baseVer, pin) {
   if (!okPin_(pin)) return { needPin: true, locked: locked_() };
   const lock = LockService.getScriptLock();

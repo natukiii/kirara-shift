@@ -233,6 +233,9 @@ td.r,th.r{text-align:right}tfoot td{font-weight:800;border-top:2px solid var(--i
    <li>確定したら「この月のシフトをLINE用にコピー」でグループLINEに貼り付けます。</li>
    <li>月末に「給与」で一人ずつの支給額（目安）を確認し、明細をLINE用にコピーできます。</li>
   </ol></details>
+  <div class="form" style="margin:0 0 16px;display:block"><label>スタッフ用の希望ページ（スタッフに送るURL）</label>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b class="n" style="font-size:15px;word-break:break-all">https://natukiii.github.io/kirara-shift/kibou/</b><button type="button" id="cpKibou" class="ghost" style="min-height:40px">URLをコピー</button></div>
+    <p class="cnt" style="margin:6px 0 0">スタッフはこのページで、名前を選んで「終日・時間指定・休み」の希望を出せます。給料や時給は見えません。入るときはスタッフ用の暗証番号（Apps Scriptの STAFF_PIN）を使います。</p></div>
   <h3 style="margin:0 0 8px">設定</h3>
   <form class="form" id="cf" style="margin-top:0">
     <div><label for="cN">店舗名</label><input id="cN"></div>
@@ -684,6 +687,7 @@ $('#aOk').onclick=()=>{
 };
 $('#aBack').onclick=()=>{plan=null;go('shift')};
 $('#addX').onclick=()=>{const now=new Date(),cur=sm[0]===now.getFullYear()&&sm[1]===now.getMonth()+1;openDlg(null,cur?ds(now):sm[0]+'-'+pad(sm[1])+'-01');$('#dT').textContent='営業日以外の出勤を追加'};
+$('#cpKibou').onclick=()=>copy('https://natukiii.github.io/kirara-shift/kibou/',$('#cpKibou'));
 $('#goAuto').onclick=()=>{am=[...sm];plan=null;go('auto')};
 $('#aPrev').onclick=()=>{let[y,m]=am;m--;if(m<1){m=12;y--}am=[y,m];plan=null;renderAuto()};
 $('#aNext').onclick=()=>{let[y,m]=am;m++;if(m>12){m=1;y++}am=[y,m];plan=null;renderAuto()};
