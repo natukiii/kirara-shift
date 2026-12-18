@@ -11,6 +11,9 @@ const PIN = '0000';
 // ▼ スタッフ用の暗証番号（希望を出す画面用。管理者用とは別の番号にしてください）
 const STAFF_PIN = '0000';
 
+// ▼ スタッフが希望を出したときの通知先（空ならこのApps Scriptを作ったGoogleアカウントのGmail）
+const NOTIFY_EMAIL = '';
+
 const UI_NAME = '季らら_アプリ画面.html';
 
 /** GitHub Pages版の画面から呼ばれるAPI（getData / saveData） */
@@ -72,6 +75,7 @@ function setup() {
   const ss = book_();
   sheet_('スタッフ', STAFF_H); sheet_('シフト', SHIFT_H); sheet_('設定', CONF_H);
   DriveApp.getFilesByName(UI_NAME);
+  MailApp.getRemainingDailyQuota();   // 通知メールの許可
   Logger.log('準備できました。データの保存先: ' + ss.getUrl());
 }
 
@@ -245,10 +249,31 @@ function staffSubmit(pin, empId, entries) {
     const conf = {}; Object.keys(S).forEach(k => { if (k !== 'emps' && k !== 'shifts') conf[k] = S[k]; });
     const ver = String(Date.now());
     write_(sheet_('設定', CONF_H), CONF_H, [['店舗名', S.store || ''], ['json', JSON.stringify(conf)], ['version', ver]]);
+    try { notifyWish_(S, empId, entries); } catch (e) {}   // 通知に失敗しても希望は保存済み
     return { ok: true, saved: n };
   } finally {
     lock.releaseLock();
   }
+}
+
+/** スタッフが希望を出したらGmailで知らせる */
+function notifyWish_(S, empId, entries) {
+  const to = NOTIFY_EMAIL || Session.getEffectiveUser().getEmail();
+  if (!to) return;
+  const emp = (S.emps || []).find(e => e.id === empId) || { name: '?' };
+  const WD = '日月火水木金土', tS = t => String(t).replace(/^0/, '');
+  const lines = Object.keys(entries || {}).sort().map(d => {
+    const [y, m, dd] = d.split('-').map(Number), w = new Date(y, m - 1, dd).getDay(), v = entries[d];
+    const label = v === null ? '未定（取り消し）' : v === 'off' ? '休み' : (v.from <= (S.open || '10:30') && (S.close || '20:30') <= v.to) ? '終日OK' : tS(v.from) + '〜' + tS(v.to);
+    return `・${m}/${dd}（${WD[w]}） ${label}`;
+  });
+  if (!lines.length) return;
+  const store = S.store || '季らら';
+  MailApp.sendEmail({
+    to: to,
+    subject: `【${store}】${emp.name}さんがシフト希望を出しました`,
+    body: `${emp.name}さんがシフト希望を送りました。\n\n${lines.join('\n')}\n\nアプリで確認：https://natukiii.github.io/kirara-shift/\n\n（このメールはシフト管理アプリから自動で送られています）`
+  });
 }
 
 function saveData(json, baseVer, pin) {
